@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +81,6 @@ fun StartupPermissionsDialog(
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
         refreshTick++
-        onPermissionsChanged()
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
@@ -116,7 +116,11 @@ fun StartupPermissionsDialog(
   }
 
   AlertDialog(
-    onDismissRequest = ::finish,
+    onDismissRequest = {},
+    properties = androidx.compose.ui.window.DialogProperties(
+      dismissOnClickOutside = false,
+      dismissOnBackPress = false,
+    ),
     title = { Text(stringResource(R.string.setup_title)) },
     text = {
       Column(
@@ -163,12 +167,14 @@ fun StartupPermissionsDialog(
             subtitle = stringResource(R.string.setup_providers_help),
             checked = tracksProviders,
             onCheckedChange = { onSaveSettings(settings.copy(trackProviders = it)) },
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
           )
           SwitchRow(
             title = stringResource(R.string.indications_title),
             subtitle = stringResource(R.string.setup_indications_help),
             checked = tracksIndications,
             onCheckedChange = { onSaveSettings(settings.copy(trackIndications = it)) },
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
           )
         }
 
@@ -302,37 +308,44 @@ fun PermissionsChecklistSection(
   ) { granted ->
     refreshTick++
     onPermissionStateChanged()
-    if (!granted) {
+    val activity = context as? android.app.Activity
+    if (!granted && activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
       DoseNotificationManager.openAppNotificationSettings(context)
     }
   }
 
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val notifTitle = stringResource(R.string.perm_notifications)
     PermissionItemCard(
-      title = stringResource(R.string.perm_notifications),
+      title = notifTitle,
       subtitle = stringResource(if (notifGranted) R.string.perm_notifications_granted else R.string.perm_notifications_needed),
       isGranted = notifGranted,
       actionLabel = stringResource(R.string.perm_allow),
+      actionContentDescription = stringResource(R.string.perm_allow_named, notifTitle),
       onActionClick = {
         notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
       },
     )
 
+    val exactAlarmsTitle = stringResource(R.string.perm_exact_alarms)
     PermissionItemCard(
-      title = stringResource(R.string.perm_exact_alarms),
+      title = exactAlarmsTitle,
       subtitle = stringResource(if (exactAlarmsGranted) R.string.perm_exact_alarms_granted else R.string.perm_exact_alarms_needed),
       isGranted = exactAlarmsGranted,
       actionLabel = stringResource(R.string.perm_allow),
+      actionContentDescription = stringResource(R.string.perm_allow_named, exactAlarmsTitle),
       onActionClick = {
         DoseNotificationManager.openExactAlarmSettings(context)
       },
     )
 
+    val fullScreenTitle = stringResource(R.string.perm_full_screen)
     PermissionItemCard(
-      title = stringResource(R.string.perm_full_screen),
+      title = fullScreenTitle,
       subtitle = stringResource(if (fullScreenGranted) R.string.perm_full_screen_granted else R.string.perm_full_screen_needed),
       isGranted = fullScreenGranted,
       actionLabel = stringResource(R.string.perm_allow),
+      actionContentDescription = stringResource(R.string.perm_allow_named, fullScreenTitle),
       onActionClick = {
         DoseNotificationManager.openFullScreenIntentSettings(context)
       },
@@ -346,6 +359,7 @@ fun PermissionItemCard(
   subtitle: String,
   isGranted: Boolean,
   actionLabel: String? = null,
+  actionContentDescription: String? = null,
   onActionClick: (() -> Unit)? = null,
 ) {
   Surface(
@@ -406,7 +420,14 @@ fun PermissionItemCard(
           )
         }
       } else if (actionLabel != null && onActionClick != null) {
-        FilledTonalButton(onClick = onActionClick) {
+        FilledTonalButton(
+          onClick = onActionClick,
+          modifier = if (actionContentDescription != null) {
+            Modifier.semantics { contentDescription = actionContentDescription }
+          } else {
+            Modifier
+          },
+        ) {
           Text(actionLabel)
         }
       }

@@ -209,15 +209,103 @@ fun TodayScreen(
   }
 
   // Take flow: early warning → pacing gate → optional confirmation / site choice → log.
-  var earlyPrompt by remember { mutableStateOf<TakeRequest.Scheduled?>(null) }
-  var pacingPrompt by remember { mutableStateOf<TakeRequest?>(null) }
-  var confirmPrompt by remember { mutableStateOf<TakeRequest?>(null) }
-  var sitePrompt by remember { mutableStateOf<TakeRequest?>(null) }
-  var takeAllPrompt by remember { mutableStateOf<List<ScheduledDoseItem>?>(null) }
+  var earlyPromptJson by rememberSaveable { mutableStateOf<String?>(null) }
+  var pacingPromptJson by rememberSaveable { mutableStateOf<String?>(null) }
+  var confirmPromptJson by rememberSaveable { mutableStateOf<String?>(null) }
+  var sitePromptJson by rememberSaveable { mutableStateOf<String?>(null) }
+  var takeAllPromptKeys by rememberSaveable { mutableStateOf<List<String>?>(null) }
   var pickingExtraDose by rememberSaveable { mutableStateOf(false) }
   var timePromptKey by rememberSaveable { mutableStateOf<String?>(null) }
   var skipPromptKey by rememberSaveable { mutableStateOf<String?>(null) }
   val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+
+  fun extraDoseItem(medication: RegimenItem): PrnDoseItem {
+    val snapshot = uiState.snapshot
+    val adjusted = Adjustments.asOf(medication, LocalDate.parse(uiState.selectedDateIso))
+    return PrnDoseItem(
+      medication = adjusted,
+      schedule = null,
+      suggestedSite = DoseEngine.suggestSite(adjusted, snapshot.doseLogs),
+      pacing = DoseEngine.evaluatePacing(adjusted, snapshot.doseLogs, now, uiState.selectedDateIso, snapshot.buckets),
+      indications = emptyList(),
+    )
+  }
+
+  fun encodePrompt(request: TakeRequest): String {
+    val saved = when (request) {
+      is TakeRequest.Scheduled -> SavedTakePrompt(
+        kind = "sched",
+        targetKey = request.item.key,
+        takenAtMillis = request.takenAtMillis,
+        note = request.note,
+        chooseSite = request.chooseSite,
+      )
+      is TakeRequest.Prn -> SavedTakePrompt(
+        kind = if (request.item.schedule != null) "prn" else "extra",
+        targetKey = if (request.item.schedule != null) {
+          "${request.item.medication.id}|${request.item.schedule.id}"
+        } else {
+          request.item.medication.id
+        },
+        takenAtMillis = request.takenAtMillis,
+        note = request.note,
+      )
+    }
+    return kotlinx.serialization.json.Json.encodeToString(SavedTakePrompt.serializer(), saved)
+  }
+
+  fun decodePrompt(raw: String?): TakeRequest? {
+    val saved = raw?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString(SavedTakePrompt.serializer(), it) }.getOrNull() }
+      ?: return null
+    val snapshot = uiState.snapshot
+    val allGroups = board.bucketGroups + if (uiState.isToday) uiState.carriedOver else emptyList()
+    fun evalPacing(med: RegimenItem, original: PacingEvaluation): PacingEvaluation {
+      val at = saved.takenAtMillis ?: return original
+      val day = java.time.Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+      return DoseEngine.evaluatePacing(med, snapshot.doseLogs, at, day, snapshot.buckets, backdated = true)
+    }
+    return when (saved.kind) {
+      "sched" -> allGroups.asSequence().flatMap { it.items }.firstOrNull { it.key == saved.targetKey }?.let { item ->
+        TakeRequest.Scheduled(
+          item = item.copy(pacing = evalPacing(item.medication, item.pacing)),
+          takenAtMillis = saved.takenAtMillis,
+          note = saved.note,
+          chooseSite = saved.chooseSite,
+        )
+      }
+      "prn" -> {
+        val parts = saved.targetKey.split('|')
+        val medId = parts.getOrNull(0)
+        val schedId = parts.getOrNull(1)
+        board.prnItems.firstOrNull { it.medication.id == medId && (it.schedule?.id ?: "") == schedId }?.let { item ->
+          TakeRequest.Prn(
+            item = item.copy(pacing = evalPacing(item.medication, item.pacing)),
+            takenAtMillis = saved.takenAtMillis,
+            note = saved.note,
+          )
+        }
+      }
+      "extra" -> snapshot.medications.firstOrNull { it.id == saved.targetKey }?.let { med ->
+        val item = extraDoseItem(med)
+        TakeRequest.Prn(
+          item = item.copy(pacing = evalPacing(item.medication, item.pacing)),
+          takenAtMillis = saved.takenAtMillis,
+          note = saved.note,
+        )
+      }
+      else -> null
+    }
+  }
+
+  val earlyPrompt = decodePrompt(earlyPromptJson) as? TakeRequest.Scheduled
+  val pacingPrompt = decodePrompt(pacingPromptJson)
+  val confirmPrompt = decodePrompt(confirmPromptJson)
+  val sitePrompt = decodePrompt(sitePromptJson)
+  val takeAllPrompt = takeAllPromptKeys?.let { keys ->
+    val allGroups = board.bucketGroups + if (uiState.isToday) uiState.carriedOver else emptyList()
+    val byKey = allGroups.asSequence().flatMap { it.items }.associateBy { it.key }
+    keys.mapNotNull { byKey[it] }.takeIf { it.isNotEmpty() }
+  }
 
   fun commit(request: TakeRequest, site: String?) {
     when (request) {
@@ -230,10 +318,10 @@ fun TodayScreen(
     val med = request.medication
     val needsSite = med.activeSites.size > 1
     when {
-      request is TakeRequest.Scheduled && request.chooseSite -> sitePrompt = request
-      request is TakeRequest.Prn && needsSite -> sitePrompt = request
+      request is TakeRequest.Scheduled && request.chooseSite -> sitePromptJson = encodePrompt(request)
+      request is TakeRequest.Prn && needsSite -> sitePromptJson = encodePrompt(request)
       request is TakeRequest.Scheduled && settings.confirmBeforeTake && !alreadyConfirmed ->
-        if (needsSite) sitePrompt = request else confirmPrompt = request
+        if (needsSite) sitePromptJson = encodePrompt(request) else confirmPromptJson = encodePrompt(request)
       else -> commit(request, request.suggestedSite)
     }
   }
@@ -242,25 +330,11 @@ fun TodayScreen(
     if (!confirmedEarly && request is TakeRequest.Scheduled) {
       val start = DoseAlarmTiming.windowStartMillis(request.item.bucket, request.item.dateIso)
       if (start != null && (start - now) >= 60 * 60 * 1000L) {
-        earlyPrompt = request
+        earlyPromptJson = encodePrompt(request)
         return
       }
     }
-    if (!request.pacing.canTakeNow) pacingPrompt = request else afterPacing(request, alreadyConfirmed = false)
-  }
-
-  // An extra dose of any medication, scheduled or not, takes the same pacing, site and time flow as an
-  // as-needed one, and is logged on the day being viewed.
-  fun extraDoseItem(medication: RegimenItem): PrnDoseItem {
-    val snapshot = uiState.snapshot
-    val adjusted = Adjustments.asOf(medication, LocalDate.parse(uiState.selectedDateIso))
-    return PrnDoseItem(
-      medication = adjusted,
-      schedule = null,
-      suggestedSite = DoseEngine.suggestSite(adjusted, snapshot.doseLogs),
-      pacing = DoseEngine.evaluatePacing(adjusted, snapshot.doseLogs, now, uiState.selectedDateIso, snapshot.buckets),
-      indications = emptyList(),
-    )
+    if (!request.pacing.canTakeNow) pacingPromptJson = encodePrompt(request) else afterPacing(request, alreadyConfirmed = false)
   }
 
   // Pacing for a dose logged at another time is judged at that time, not now.
@@ -301,6 +375,7 @@ fun TodayScreen(
   fun DoseWindow(group: BucketDoseGroup, dateIso: String, occurrenceLabel: String? = null) {
     WindowSection(
       group = group,
+      dateIso = dateIso,
       phase = DoseTimeline.windowPhase(group, dateIso, now),
       isFutureDate = uiState.isFuture,
       nowMillis = now,
@@ -311,7 +386,16 @@ fun TodayScreen(
       // gate (that compares against now), but the site / confirmation prompts still apply.
       onTakenOnTime = { item ->
         val windowEnd = DoseAlarmTiming.windowEndMillis(item.bucket, item.dateIso)
-        afterPacing(TakeRequest.Scheduled(item, takenAtMillis = windowEnd), alreadyConfirmed = false)
+        if (windowEnd != null) {
+          val snapshot = uiState.snapshot
+          val day = java.time.Instant.ofEpochMilli(windowEnd).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+          val pacing = DoseEngine.evaluatePacing(
+            item.medication, snapshot.doseLogs, windowEnd, day, snapshot.buckets, backdated = true,
+          )
+          requestTake(TakeRequest.Scheduled(item.copy(pacing = pacing), takenAtMillis = windowEnd), confirmedEarly = true)
+        } else {
+          requestTake(TakeRequest.Scheduled(item), confirmedEarly = true)
+        }
       },
       onTakeAtOtherTime = { timePromptKey = "sched|${it.key}" },
       onSnooze = onSnooze,
@@ -319,7 +403,7 @@ fun TodayScreen(
       onClearLog = onClearLog,
       onChangeSite = { requestTake(TakeRequest.Scheduled(it, chooseSite = true)) },
       onTakeAll = { pending ->
-        if (pending.any { !it.pacing.canTakeNow }) takeAllPrompt = pending else onTakeAll(pending)
+        if (pending.any { !it.pacing.canTakeNow }) takeAllPromptKeys = pending.map { it.key } else onTakeAll(pending)
       },
       onOpenMedication = onOpenMedication,
       onOpenWindow = { onOpenWindow(group.bucket.id) },
@@ -587,7 +671,7 @@ fun TodayScreen(
   earlyPrompt?.let { request ->
     val item = request.item
     AlertDialog(
-      onDismissRequest = { earlyPrompt = null },
+      onDismissRequest = { earlyPromptJson = null },
       icon = { Icon(Icons.Default.Warning, contentDescription = null) },
       title = { Text(stringResource(R.string.today_take_early_title, request.medication.primaryName)) },
       text = {
@@ -601,43 +685,44 @@ fun TodayScreen(
       },
       confirmButton = {
         Button(onClick = {
-          earlyPrompt = null
+          earlyPromptJson = null
           requestTake(request, confirmedEarly = true)
         }) { Text(stringResource(R.string.take_early)) }
       },
-      dismissButton = { TextButton(onClick = { earlyPrompt = null }) { Text(stringResource(R.string.action_cancel)) } },
+      dismissButton = { TextButton(onClick = { earlyPromptJson = null }) { Text(stringResource(R.string.action_cancel)) } },
     )
   }
 
   pacingPrompt?.let { request ->
     AlertDialog(
-      onDismissRequest = { pacingPrompt = null },
+      onDismissRequest = { pacingPromptJson = null },
       icon = { Icon(Icons.Default.Warning, contentDescription = null) },
       title = { Text(stringResource(R.string.today_take_anyway_title, request.medication.primaryName)) },
       text = { Text(pacingExplanation(LocalResources.current, request.pacing, request.medication)) },
       confirmButton = {
         Button(onClick = {
-          pacingPrompt = null
+          pacingPromptJson = null
           afterPacing(request, alreadyConfirmed = true)
         }) { Text(stringResource(R.string.today_take_anyway)) }
       },
-      dismissButton = { TextButton(onClick = { pacingPrompt = null }) { Text(stringResource(R.string.action_cancel)) } },
+      dismissButton = { TextButton(onClick = { pacingPromptJson = null }) { Text(stringResource(R.string.action_cancel)) } },
     )
   }
 
   confirmPrompt?.let { request ->
     val item = (request as TakeRequest.Scheduled).item
+    val timeLabel = request.takenAtMillis?.let { UiFormat.dateTime(LocalResources.current, it) }
     AlertDialog(
-      onDismissRequest = { confirmPrompt = null },
+      onDismissRequest = { confirmPromptJson = null },
       title = { Text(stringResource(R.string.today_log_named_question, item.medication.primaryName)) },
-      text = { Text("${item.doseText()} · ${item.bucket.name}") },
+      text = { Text(listOfNotNull(item.doseText(), item.bucket.name, timeLabel).joinToString(" · ")) },
       confirmButton = {
         Button(onClick = {
-          confirmPrompt = null
+          confirmPromptJson = null
           commit(request, item.suggestedSite)
         }) { Text(stringResource(R.string.action_log_dose)) }
       },
-      dismissButton = { TextButton(onClick = { confirmPrompt = null }) { Text(stringResource(R.string.action_cancel)) } },
+      dismissButton = { TextButton(onClick = { confirmPromptJson = null }) { Text(stringResource(R.string.action_cancel)) } },
     )
   }
 
@@ -646,9 +731,9 @@ fun TodayScreen(
       medication = request.medication,
       suggestedSite = request.suggestedSite,
       lastSiteUsed = request.pacing.lastSiteUsed,
-      onDismiss = { sitePrompt = null },
+      onDismiss = { sitePromptJson = null },
       onConfirm = { site ->
-        sitePrompt = null
+        sitePromptJson = null
         commit(request, site)
       },
     )
@@ -657,17 +742,17 @@ fun TodayScreen(
   takeAllPrompt?.let { pending ->
     val limited = pending.filter { !it.pacing.canTakeNow }.joinToString { it.medication.primaryName }
     AlertDialog(
-      onDismissRequest = { takeAllPrompt = null },
+      onDismissRequest = { takeAllPromptKeys = null },
       icon = { Icon(Icons.Default.Warning, contentDescription = null) },
       title = { Text(pluralStringResource(R.plurals.today_take_all_anyway_title, pending.size, pending.size)) },
       text = { Text(stringResource(R.string.today_pacing_limits_apply, limited)) },
       confirmButton = {
         Button(onClick = {
-          takeAllPrompt = null
+          takeAllPromptKeys = null
           onTakeAll(pending)
         }) { Text(stringResource(R.string.today_take_all)) }
       },
-      dismissButton = { TextButton(onClick = { takeAllPrompt = null }) { Text(stringResource(R.string.action_cancel)) } },
+      dismissButton = { TextButton(onClick = { takeAllPromptKeys = null }) { Text(stringResource(R.string.action_cancel)) } },
     )
   }
 }
@@ -871,6 +956,7 @@ private fun pacingExplanation(res: Resources, pacing: PacingEvaluation, medicati
 @Composable
 private fun WindowSection(
   group: BucketDoseGroup,
+  dateIso: String,
   phase: WindowPhase,
   isFutureDate: Boolean,
   nowMillis: Long,
@@ -889,7 +975,7 @@ private fun WindowSection(
 ) {
   val bucket = group.bucket
   val res = LocalResources.current
-  var expanded by remember(bucket.id) { mutableStateOf(false) }
+  var expanded by rememberSaveable(bucket.id, dateIso) { mutableStateOf(false) }
   val colors = MaterialTheme.colorScheme
   val (container, onContainer) = when {
     isFutureDate -> colors.surfaceContainerLow to colors.onSurface
@@ -1097,6 +1183,12 @@ private fun DoseCard(
     DoseAlarmTiming.windowEndMillis(item.bucket, item.dateIso)?.takeIf { it <= nowMillis }
   } else null
 
+  val clearLabelRes = when (item.existingLog?.status) {
+    DoseStatus.SKIPPED -> R.string.action_undo_skip
+    DoseStatus.SNOOZED -> R.string.action_cancel_snooze
+    else -> R.string.mark_not_taken
+  }
+
   val a11yActions = buildList {
     if (canAct) add(CustomAccessibilityAction(takeLabel.removeSuffix("…")) { onTake(); true })
     if (canLogOnTime) {
@@ -1118,7 +1210,7 @@ private fun DoseCard(
       add(CustomAccessibilityAction(stringResource(R.string.a11y_mark_taken_at_other_time)) { onTakeAtOtherTime(); true })
     }
     if (canMarkSkipped) add(CustomAccessibilityAction(stringResource(R.string.mark_skipped)) { onSkip(); true })
-    if (item.existingLog != null) add(CustomAccessibilityAction(stringResource(R.string.mark_not_taken)) { onClearLog(); true })
+    if (item.existingLog != null) add(CustomAccessibilityAction(stringResource(clearLabelRes)) { onClearLog(); true })
   }
   val subtitle = med.todaySubtitle()
   val openMedicationLabel = stringResource(if (med.isSupplement) R.string.a11y_open_supplement else R.string.a11y_open_medication)
@@ -1175,7 +1267,7 @@ private fun DoseCard(
           DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             if (canLogOnTime) {
               DropdownMenuItem(
-                text = { Text(stringResource(R.string.taken_on_time)) },
+                text = { Text(stringResource(R.string.mark_taken_on_time, UiFormat.time(windowEnd))) },
                 leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
                 onClick = { menuOpen = false; onTakenOnTime() },
               )
@@ -1233,13 +1325,13 @@ private fun DoseCard(
             }
             if (item.existingLog != null) {
               DropdownMenuItem(
-                text = { Text(stringResource(R.string.mark_not_taken)) },
+                text = { Text(stringResource(clearLabelRes)) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) },
                 onClick = { menuOpen = false; onClearLog() },
               )
             }
             DropdownMenuItem(
-              text = { Text(stringResource(R.string.view_medication)) },
+              text = { Text(stringResource(if (med.isSupplement) R.string.view_supplement else R.string.view_medication)) },
               leadingIcon = { Icon(Icons.Default.Medication, contentDescription = null) },
               onClick = { menuOpen = false; onOpenMedication() },
             )
@@ -1510,7 +1602,7 @@ private fun EmptyDayCard(
   onLoadDemoData: (() -> Unit)?,
   onRestoreBackup: ((Uri) -> Unit)?,
 ) {
-  var confirmDemo by remember { mutableStateOf(false) }
+  var confirmDemo by rememberSaveable { mutableStateOf(false) }
   val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) onRestoreBackup?.invoke(uri)
   }
@@ -1623,6 +1715,15 @@ fun SiteSelectionDialog(
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
   )
 }
+
+@kotlinx.serialization.Serializable
+private data class SavedTakePrompt(
+  val kind: String,
+  val targetKey: String,
+  val takenAtMillis: Long? = null,
+  val note: String? = null,
+  val chooseSite: Boolean = false,
+)
 
 private fun RegimenItem.todaySubtitle(): String = listOfNotNull(
   secondaryName?.takeIf { it.isNotBlank() },

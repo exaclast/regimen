@@ -61,14 +61,16 @@ fun LogTimeDialog(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(doseLabel, style = MaterialTheme.typography.bodyLarge)
-        val nowLabel = stringResource(R.string.log_time_now)
-        val otherLabel = stringResource(R.string.log_time_other)
-        AdaptiveSingleChoiceRow(
-          options = listOf(false, true),
-          selected = otherTime,
-          onSelect = { otherTime = it },
-          label = { if (it) otherLabel else nowLabel },
-        )
+        if (!isPast) {
+          val nowLabel = stringResource(R.string.log_time_now)
+          val otherLabel = stringResource(R.string.log_time_other)
+          AdaptiveSingleChoiceRow(
+            options = listOf(false, true),
+            selected = otherTime,
+            onSelect = { otherTime = it },
+            label = { if (it) otherLabel else nowLabel },
+          )
+        }
         if (otherTime) {
           DatePickerField(label = stringResource(R.string.field_date), valueIso = dateIso, onValueChange = { dateIso = it }, allowClear = false)
           TimePickerField(label = stringResource(R.string.field_time), hour = hour, minute = minute, onTimeChange = { h, m -> hour = h; minute = m })

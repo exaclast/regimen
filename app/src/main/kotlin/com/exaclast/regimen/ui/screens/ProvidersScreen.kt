@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
@@ -94,12 +95,24 @@ fun ProviderListScreen(
   snapshot: RegimenSnapshot,
   onOpenProvider: (String) -> Unit,
   onAddProvider: () -> Unit,
+  onOpenSummary: (() -> Unit)? = null,
 ) {
   val listState = rememberLazyListState()
   val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
   Scaffold(
     contentWindowInsets = tabContentInsets(),
-    topBar = { TopAppBar(title = { Text(stringResource(R.string.providers_title)) }) },
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(R.string.providers_title)) },
+        actions = {
+          if (onOpenSummary != null) {
+            IconButton(onClick = onOpenSummary) {
+              Icon(Icons.Default.Description, contentDescription = stringResource(R.string.summary_title))
+            }
+          }
+        },
+      )
+    },
     floatingActionButton = {
       ExtendedFloatingActionButton(
         onClick = onAddProvider,

@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
@@ -57,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import com.exaclast.regimen.model.texts
@@ -78,6 +80,7 @@ import com.exaclast.regimen.ui.RestoreUiState
 import com.exaclast.regimen.ui.components.AdaptiveSingleChoiceRow
 import com.exaclast.regimen.ui.components.AppSnackbarHost
 import com.exaclast.regimen.ui.components.CenteredContentBox
+import com.exaclast.regimen.ui.components.ConfirmDialog
 import com.exaclast.regimen.ui.components.EditorScaffold
 import com.exaclast.regimen.ui.components.GroupItem
 import com.exaclast.regimen.ui.components.GroupedColumn
@@ -95,6 +98,8 @@ private const val MIN_PASSPHRASE_LENGTH = 8
 @Composable
 fun BackupEncryptionScreen(
   mode: BackupEncryptionMode,
+  recoveryCode: String?,
+  onRecoveryCodeChange: (String?) -> Unit,
   onSetUp: (passphrase: String, reset: Boolean, onResult: (Result<String?>) -> Unit) -> Unit,
   onChange: (current: String, new: String, onResult: (Result<String?>) -> Unit) -> Unit,
   onReveal: (passphrase: String, onResult: (Result<String?>) -> Unit) -> Unit,
@@ -107,9 +112,12 @@ fun BackupEncryptionScreen(
   var current by remember { mutableStateOf("") }
   var newPass by remember { mutableStateOf("") }
   var confirm by remember { mutableStateOf("") }
+  var newEverFocused by remember { mutableStateOf(false) }
+  var newBlurred by remember { mutableStateOf(false) }
+  var confirmEverFocused by remember { mutableStateOf(false) }
+  var confirmBlurred by remember { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
-  var recoveryCode by remember { mutableStateOf<String?>(null) }
   var savedConfirmed by rememberSaveable { mutableStateOf(false) }
   var confirmUnsavedClose by remember { mutableStateOf(false) }
 
@@ -117,8 +125,9 @@ fun BackupEncryptionScreen(
     mode == BackupEncryptionMode.SHOW_CODE ||
     mode == BackupEncryptionMode.UNLOCK_DEVICE
   val needsNew = mode != BackupEncryptionMode.SHOW_CODE && mode != BackupEncryptionMode.UNLOCK_DEVICE
-  val newTooShort = newPass.isNotEmpty() && newPass.length < MIN_PASSPHRASE_LENGTH
-  val mismatch = confirm.isNotEmpty() && confirm != newPass
+  val newTooShort = newPass.length < MIN_PASSPHRASE_LENGTH
+  val showNewError = newBlurred && newPass.isNotEmpty() && newTooShort
+  val mismatch = confirm.isNotEmpty() && confirm != newPass && (confirmBlurred || confirm.length >= newPass.length)
   val inputValid = (!needsCurrent || current.isNotEmpty()) &&
     (!needsNew || (newPass.length >= MIN_PASSPHRASE_LENGTH && confirm == newPass))
 
@@ -133,13 +142,15 @@ fun BackupEncryptionScreen(
   val errorTexts = LocalResources.current.texts()
 
   fun submit() {
+    newBlurred = true
+    confirmBlurred = true
     if (!inputValid || busy) return
     busy = true
     error = null
     val handle: (Result<String?>) -> Unit = { result ->
       busy = false
       result.fold(
-        onSuccess = { code -> if (code != null) recoveryCode = code else onDone(true) },
+        onSuccess = { code -> if (code != null) onRecoveryCodeChange(code) else onDone(true) },
         onFailure = { error = it.userMessage(errorTexts) ?: genericError },
       )
     }
@@ -222,11 +233,14 @@ fun BackupEncryptionScreen(
     return
   }
 
+  BackHandler(enabled = busy) {}
+
   EditorScaffold(
     title = title,
     onClose = onClose,
     onSave = ::submit,
     saveEnabled = inputValid && !busy,
+    closeEnabled = !busy,
     saveLabel = when (mode) {
       BackupEncryptionMode.SHOW_CODE -> stringResource(R.string.action_show)
       BackupEncryptionMode.CHANGE -> stringResource(R.string.action_change)
@@ -261,10 +275,13 @@ fun BackupEncryptionScreen(
         value = newPass,
         onValueChange = { newPass = it; error = null },
         label = stringResource(if (mode == BackupEncryptionMode.SETUP) R.string.backup_passphrase else R.string.backup_new_passphrase),
-        isError = newTooShort,
+        isError = showNewError,
         supportingText = if (newTooShort) pluralStringResource(R.plurals.backup_passphrase_too_short, MIN_PASSPHRASE_LENGTH, MIN_PASSPHRASE_LENGTH) else null,
         imeAction = ImeAction.Next,
         onDone = ::submit,
+        modifier = Modifier.onFocusChanged {
+          if (it.isFocused) newEverFocused = true else if (newEverFocused) newBlurred = true
+        },
       )
       PassphraseField(
         value = confirm,
@@ -274,6 +291,9 @@ fun BackupEncryptionScreen(
         supportingText = if (mismatch) stringResource(R.string.backup_passphrase_mismatch) else null,
         imeAction = ImeAction.Done,
         onDone = ::submit,
+        modifier = Modifier.onFocusChanged {
+          if (it.isFocused) confirmEverFocused = true else if (confirmEverFocused) confirmBlurred = true
+        },
       )
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
@@ -288,6 +308,13 @@ fun BackupEncryptionScreen(
 private fun RecoveryCodeCard(code: String) {
   val context = LocalContext.current
   val clipLabel = stringResource(R.string.backup_clip_label)
+  var copied by remember { mutableStateOf(false) }
+  LaunchedEffect(copied) {
+    if (copied) {
+      kotlinx.coroutines.delay(2000)
+      copied = false
+    }
+  }
   Surface(
     shape = MaterialTheme.shapes.large,
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -301,9 +328,19 @@ private fun RecoveryCodeCard(code: String) {
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Medium,
       )
-      OutlinedButton(onClick = { copySensitive(context, clipLabel, code) }) {
-        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.action_copy), modifier = Modifier.padding(start = 8.dp))
+      OutlinedButton(onClick = {
+        copySensitive(context, clipLabel, code)
+        copied = true
+      }) {
+        Icon(
+          if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Text(
+          stringResource(if (copied) R.string.action_copied else R.string.action_copy),
+          modifier = Modifier.padding(start = 8.dp),
+        )
       }
     }
   }
@@ -342,6 +379,7 @@ private fun PassphraseField(
   label: String,
   imeAction: ImeAction,
   onDone: () -> Unit,
+  modifier: Modifier = Modifier,
   isError: Boolean = false,
   supportingText: String? = null,
   isRecoveryCode: Boolean = false,
@@ -378,7 +416,7 @@ private fun PassphraseField(
       imeAction = imeAction,
     ),
     keyboardActions = KeyboardActions(onDone = { onDone() }),
-    modifier = Modifier.fillMaxWidth(),
+    modifier = modifier.fillMaxWidth(),
   )
 }
 
@@ -399,11 +437,17 @@ fun BackupRestoreScreen(
   onApply: (replace: Boolean) -> Unit,
   onSetPassphrase: (passphrase: String) -> Unit,
   onSkipPassphrase: () -> Unit,
+  onClearError: () -> Unit,
   onClose: () -> Unit,
 ) {
   LaunchedEffect(state) {
     if (state is RestoreUiState.Finished || state is RestoreUiState.Idle) onClose()
   }
+  val isBusy = state is RestoreUiState.Opening ||
+    (state as? RestoreUiState.Locked)?.busy == true ||
+    (state as? RestoreUiState.Preview)?.busy == true ||
+    (state as? RestoreUiState.SetNewPassphrase)?.busy == true
+  BackHandler(enabled = isBusy) {}
   val titleRes = when (state) {
     is RestoreUiState.Locked -> R.string.backup_unlock_title
     is RestoreUiState.SetNewPassphrase -> R.string.backup_set_new_passphrase_title
@@ -413,7 +457,11 @@ fun BackupRestoreScreen(
     topBar = {
       TopAppBar(
         title = { Text(stringResource(titleRes)) },
-        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close)) } },
+        navigationIcon = {
+          IconButton(onClick = onClose, enabled = !isBusy) {
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
+          }
+        },
       )
     },
     snackbarHost = { AppSnackbarHost() },
@@ -432,9 +480,9 @@ fun BackupRestoreScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         when (state) {
-          is RestoreUiState.Locked -> UnlockContent(state, onUnlock)
+          is RestoreUiState.Locked -> UnlockContent(state, onUnlock, onClearError)
           is RestoreUiState.Preview -> PreviewContent(state, onApply)
-          is RestoreUiState.SetNewPassphrase -> SetNewPassphraseContent(state, onSetPassphrase, onSkipPassphrase)
+          is RestoreUiState.SetNewPassphrase -> SetNewPassphraseContent(state, onSetPassphrase, onSkipPassphrase, onClearError)
           else -> BusyRow(stringResource(R.string.backup_opening))
         }
       }
@@ -447,13 +495,23 @@ private fun SetNewPassphraseContent(
   state: RestoreUiState.SetNewPassphrase,
   onSetPassphrase: (String) -> Unit,
   onSkip: () -> Unit,
+  onClearError: () -> Unit,
 ) {
   var newPass by remember { mutableStateOf("") }
   var confirm by remember { mutableStateOf("") }
-  val newTooShort = newPass.isNotEmpty() && newPass.length < MIN_PASSPHRASE_LENGTH
-  val mismatch = confirm.isNotEmpty() && confirm != newPass
+  var newEverFocused by remember { mutableStateOf(false) }
+  var newBlurred by remember { mutableStateOf(false) }
+  var confirmEverFocused by remember { mutableStateOf(false) }
+  var confirmBlurred by remember { mutableStateOf(false) }
+  val newTooShort = newPass.length < MIN_PASSPHRASE_LENGTH
+  val showNewError = newBlurred && newPass.isNotEmpty() && newTooShort
+  val mismatch = confirm.isNotEmpty() && confirm != newPass && (confirmBlurred || confirm.length >= newPass.length)
   val valid = newPass.length >= MIN_PASSPHRASE_LENGTH && confirm == newPass && !state.busy
-  val submit = { if (valid) onSetPassphrase(newPass) }
+  val submit = {
+    newBlurred = true
+    confirmBlurred = true
+    if (valid) onSetPassphrase(newPass)
+  }
 
   Text(
     stringResource(R.string.backup_set_new_passphrase_help),
@@ -461,21 +519,27 @@ private fun SetNewPassphraseContent(
   )
   PassphraseField(
     value = newPass,
-    onValueChange = { newPass = it },
+    onValueChange = { newPass = it; onClearError() },
     label = stringResource(R.string.backup_new_passphrase),
-    isError = newTooShort,
+    isError = showNewError,
     supportingText = if (newTooShort) pluralStringResource(R.plurals.backup_passphrase_too_short, MIN_PASSPHRASE_LENGTH, MIN_PASSPHRASE_LENGTH) else null,
     imeAction = ImeAction.Next,
     onDone = submit,
+    modifier = Modifier.onFocusChanged {
+      if (it.isFocused) newEverFocused = true else if (newEverFocused) newBlurred = true
+    },
   )
   PassphraseField(
     value = confirm,
-    onValueChange = { confirm = it },
+    onValueChange = { confirm = it; onClearError() },
     label = stringResource(R.string.backup_confirm_passphrase),
     isError = mismatch,
     supportingText = if (mismatch) stringResource(R.string.backup_passphrase_mismatch) else null,
     imeAction = ImeAction.Done,
     onDone = submit,
+    modifier = Modifier.onFocusChanged {
+      if (it.isFocused) confirmEverFocused = true else if (confirmEverFocused) confirmBlurred = true
+    },
   )
   state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
   if (state.busy) {
@@ -493,7 +557,11 @@ private fun SetNewPassphraseContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ColumnScope.UnlockContent(state: RestoreUiState.Locked, onUnlock: (String, Boolean) -> Unit) {
+private fun ColumnScope.UnlockContent(
+  state: RestoreUiState.Locked,
+  onUnlock: (String, Boolean) -> Unit,
+  onClearError: () -> Unit,
+) {
   var useRecoveryCode by rememberSaveable { mutableStateOf(false) }
   var secret by remember { mutableStateOf("") }
   val canSubmit = secret.isNotBlank() && !state.busy
@@ -517,12 +585,13 @@ private fun ColumnScope.UnlockContent(state: RestoreUiState.Locked, onUnlock: (S
     onSelect = {
       useRecoveryCode = it
       secret = ""
+      onClearError()
     },
     label = { if (it) recoveryCodeLabel else passphraseLabel },
   )
   PassphraseField(
     value = secret,
-    onValueChange = { secret = it },
+    onValueChange = { secret = it; onClearError() },
     label = stringResource(if (useRecoveryCode) R.string.backup_recovery_code else R.string.backup_passphrase),
     imeAction = ImeAction.Done,
     onDone = submit,
@@ -611,24 +680,20 @@ private fun PreviewContent(state: RestoreUiState.Preview, onApply: (Boolean) -> 
   )
 
   if (confirmReplace) {
-    AlertDialog(
-      onDismissRequest = { confirmReplace = false },
-      title = { Text(stringResource(R.string.backup_replace_title)) },
-      text = {
-        Text(
-          if (removedByReplace > 0) {
-            stringResource(R.string.backup_replace_text_removing, itemCount(resources, removedByReplace))
-          } else {
-            stringResource(R.string.backup_replace_text)
-          },
-        )
+    ConfirmDialog(
+      title = stringResource(R.string.backup_replace_title),
+      text = if (removedByReplace > 0) {
+        stringResource(R.string.backup_replace_text_removing, itemCount(resources, removedByReplace))
+      } else {
+        stringResource(R.string.backup_replace_text)
       },
-      confirmButton = {
-        TextButton(onClick = { confirmReplace = false; onApply(true) }) {
-          Text(stringResource(R.string.action_replace), color = MaterialTheme.colorScheme.error)
-        }
+      confirmLabel = stringResource(R.string.action_replace),
+      destructive = true,
+      onConfirm = {
+        confirmReplace = false
+        onApply(true)
       },
-      dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text(stringResource(R.string.action_cancel)) } },
+      onDismiss = { confirmReplace = false },
     )
   }
 }

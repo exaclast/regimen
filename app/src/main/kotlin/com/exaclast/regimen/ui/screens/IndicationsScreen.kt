@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
@@ -159,12 +160,24 @@ fun IndicationListScreen(
   snapshot: RegimenSnapshot,
   onOpenIndication: (String) -> Unit,
   onAddIndication: () -> Unit,
+  onOpenSummary: (() -> Unit)? = null,
 ) {
   val listState = rememberLazyListState()
   val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
   Scaffold(
     contentWindowInsets = tabContentInsets(),
-    topBar = { TopAppBar(title = { Text(stringResource(R.string.indications_title)) }) },
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(R.string.indications_title)) },
+        actions = {
+          if (onOpenSummary != null) {
+            IconButton(onClick = onOpenSummary) {
+              Icon(Icons.Default.Description, contentDescription = stringResource(R.string.summary_title))
+            }
+          }
+        },
+      )
+    },
     floatingActionButton = {
       ExtendedFloatingActionButton(
         onClick = onAddIndication,

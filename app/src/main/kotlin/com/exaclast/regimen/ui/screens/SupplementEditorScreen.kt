@@ -168,6 +168,17 @@ fun SupplementEditorScreen(
       KeyIngredient(it, newIngredientAmount.trim().takeIf { a -> a.isNotEmpty() })
     }
     val allIngredients = (ingredients.toList() + listOfNotNull(pendingIng)).filter { it.name.isNotBlank() }
+    val pendingSite = newCustomSite.trim().takeIf { it.isNotEmpty() }
+    val finalSites = if (form.hasSites) {
+      val list = sites.toList()
+      if (pendingSite != null && list.none { it.equals(pendingSite, ignoreCase = true) }) {
+        list + pendingSite
+      } else {
+        list
+      }
+    } else {
+      emptyList()
+    }
     val saved = Supplement(
       id = initialSupplement?.id ?: java.util.UUID.randomUUID().toString(),
       name = name.trim(),
@@ -178,7 +189,7 @@ fun SupplementEditorScreen(
       defaultDoseUnit = defaultDoseUnit,
       ingredients = allIngredients,
       siteMode = if (form.hasSites) siteMode else SiteMode.OFF,
-      sites = if (form.hasSites) sites.toList() else emptyList(),
+      sites = finalSites,
       minIntervalMinutes = minIntervalMins,
       maxDailyDoses = maxDailyDosesCheck.validOrNull(),
       maxDailyAmount = maxDailyAmountCheck.validOrNull(),

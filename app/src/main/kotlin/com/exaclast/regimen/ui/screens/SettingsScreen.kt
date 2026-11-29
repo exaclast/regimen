@@ -2,6 +2,7 @@
 
 package com.exaclast.regimen.ui.screens
 
+import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,7 +20,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.exaclast.regimen.R
@@ -26,7 +31,10 @@ import com.exaclast.regimen.ui.components.AppSnackbarHost
 import com.exaclast.regimen.ui.components.CenteredContentBox
 import com.exaclast.regimen.ui.components.GroupItem
 import com.exaclast.regimen.ui.components.GroupedColumn
+import com.exaclast.regimen.ui.components.SectionHeader
 import com.exaclast.regimen.ui.components.groupListItemColors
+
+private const val REPO_URL = "https://github.com/exaclast/regimen"
 
 @Composable
 fun SettingsScreen(
@@ -40,6 +48,15 @@ fun SettingsScreen(
   onBack: () -> Unit,
 ) {
   val itemCount = if (showDiagnostics) 6 else 5
+  val context = LocalContext.current
+  val uriHandler = LocalUriHandler.current
+  val versionText = remember(context) {
+    val info = context.packageManager.getPackageInfo(
+      context.packageName,
+      PackageManager.PackageInfoFlags.of(0),
+    )
+    (info.versionName ?: "") to info.longVersionCode
+  }
 
   Scaffold(
     topBar = {
@@ -126,6 +143,29 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_diagnostics))
               }
             }
+          }
+        }
+      }
+      item(key = "about") {
+        SectionHeader(stringResource(R.string.settings_about))
+        GroupedColumn {
+          GroupItem(0, 2) {
+            ListItem(
+              headlineContent = { Text(stringResource(R.string.settings_about_version)) },
+              supportingContent = {
+                Text(stringResource(R.string.settings_about_version_value, versionText.first, versionText.second))
+              },
+              colors = groupListItemColors(),
+            )
+          }
+          GroupItem(1, 2) {
+            ListItem(
+              headlineContent = { Text(stringResource(R.string.settings_about_repo)) },
+              supportingContent = { Text(stringResource(R.string.settings_about_repo_desc)) },
+              trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+              colors = groupListItemColors(),
+              modifier = Modifier.clickable { runCatching { uriHandler.openUri(REPO_URL) } },
+            )
           }
         }
       }

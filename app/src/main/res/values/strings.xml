@@ -67,6 +67,9 @@
     <!-- Health summary screen -->
     <string name="summary_title">Health summary</string>
     <string name="summary_as_of_today">As of today</string>
+    <string name="summary_as_of_date">As of %1$s</string>
+    <string name="summary_patient_as_of">%1$s · As of %2$s</string>
+    <string name="summary_copied">Health summary copied</string>
     <string name="summary_share">Share summary as text</string>
     <string name="summary_share_chooser">Share health summary</string>
     <string name="summary_empty">Nothing to summarize yet. Add medications, indications or providers, and log doses.</string>
@@ -243,6 +246,7 @@
     <string name="action_change">Change</string>
     <string name="action_continue">Continue</string>
     <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied</string>
     <string name="action_replace">Replace</string>
     <string name="error_generic">Something went wrong</string>
     <string name="backup_passphrase_title">Backup passphrase</string>
@@ -398,7 +402,10 @@
     <string name="mark_taken">Mark as taken</string>
     <string name="mark_skipped">Mark as skipped</string>
     <string name="mark_not_taken">Mark as not taken</string>
+    <string name="action_undo_skip">Undo skip</string>
+    <string name="action_cancel_snooze">Cancel snooze</string>
     <string name="view_medication">View medication</string>
+    <string name="view_supplement">View supplement</string>
     <string name="dose_new_from_today">New dose from today</string>
     <string name="dose_site">Site %1$s</string>
     <string name="dose_site_line">Site: %1$s</string>
@@ -503,12 +510,18 @@
     <string name="settings_category_reminders">Reminders and dose windows</string>
     <string name="settings_category_reminders_desc">Reminders, alarms, dose windows, and permissions</string>
     <string name="settings_category_medications">Medications and privacy</string>
-    <string name="settings_category_medications_desc">Tracking options, discreet notifications, and printed name</string>
+    <string name="settings_category_medications_desc">Tracking options and discreet notifications</string>
     <string name="settings_category_backup">Backup and data</string>
     <string name="settings_category_backup_desc">Backups, encryption, restore, and data management</string>
     <string name="settings_category_appearance_desc">Theme and wallpaper colors</string>
-    <string name="settings_category_scanning_desc">Gemini Nano on-device scanner and OpenFDA lookup</string>
+    <string name="settings_category_scanning">Label scanning and lookup</string>
+    <string name="settings_category_scanning_desc">Gemini Nano scanner, OpenFDA lookup, and printed name</string>
     <string name="settings_category_diagnostics_desc">Test reminders and alarms</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_version_value">%1$s (%2$d)</string>
+    <string name="settings_about_repo">Source code</string>
+    <string name="settings_about_repo_desc" translatable="false">github.com/exaclast/regimen</string>
     <string name="settings_reminders">Reminders</string>
     <string name="settings_dose_reminders">Dose reminders</string>
     <string name="settings_dose_reminders_help">Notify when a dose window opens</string>
@@ -629,12 +642,12 @@
     </string-array>
 
     <!-- First-run setup and permissions -->
-    <string name="setup_title">Permissions &amp; System Setup</string>
+    <string name="setup_title">Permissions and setup</string>
     <string name="setup_intro_nano">Configure notification reliability and optional label scanning features. You can change these anytime in Settings:</string>
     <string name="setup_intro">Configure notification reliability for your dose reminders and optional medication lookup. You can change these anytime in Settings:</string>
-    <string name="setup_reminders_timing">Dose Reminders &amp; Timing</string>
+    <string name="setup_reminders_timing">Dose reminders and timing</string>
     <string name="setup_track_question">What would you like to track?</string>
-    <string name="setup_track_help">Medications and doses are always tracked. These are optional; you can change them in Settings.</string>
+    <string name="setup_track_help">Medications, supplements, and doses are always tracked. These are optional; you can change them in Settings.</string>
     <string name="setup_providers_help">Who prescribed each medication</string>
     <string name="setup_indications_help">What each medication is for</string>
     <string name="setup_scanning_optional">Label Scanning &amp; Lookup (Optional)</string>
@@ -644,9 +657,10 @@
     <string name="setup_name_help">Label scanning ignores this name so it\'s never mistaken for a medication. Saved in your Regimen settings and backups.</string>
     <string name="setup_name_label">Name as printed on labels</string>
     <string name="setup_name_hint">e.g. Jane Doe</string>
-    <string name="setup_all_set">All Set</string>
-    <string name="setup_done_for_now">Done for Now</string>
+    <string name="setup_all_set">All set</string>
+    <string name="setup_done_for_now">Done for now</string>
     <string name="perm_allow">Allow</string>
+    <string name="perm_allow_named">Allow %1$s</string>
     <string name="perm_granted">Granted</string>
     <string name="perm_active">Active</string>
     <string name="perm_notifications">1. Notifications</string>
@@ -703,7 +717,7 @@
     <string name="editor_max_daily_amount">Max Daily Amount</string>
     <string name="editor_fix_to_save">Fix to save: %1$s</string>
     <string name="editor_scan_label">Scan Label</string>
-    <string name="editor_label_photo">Label Photo</string>
+    <string name="editor_label_photo">Photo / Paste</string>
     <string name="editor_match_fda">Match FDA</string>
     <string name="editor_scanning_help">Scanning reads the label on this device. A small bottle may need a few photos. Check the results against your bottle.</string>
     <string name="editor_brand_name">Brand Name (Optional)</string>
@@ -847,18 +861,22 @@
     <!-- Alarm screen and navigation -->
     <string name="action_dismiss">Dismiss</string>
     <string name="alarm_dose_window">Dose Window</string>
-    <string name="alarm_window_ended">DOSE WINDOW ENDED • %1$s</string>
+    <string name="alarm_window_ended">DOSE WINDOW ENDED · %1$s</string>
     <string name="alarm_all_recorded">All doses for this window have already been recorded.</string>
-    <string name="alarm_open_app">Open App</string>
+    <string name="alarm_silence">Silence</string>
+    <string name="alarm_open_app">Open app</string>
     <plurals name="alarm_take_ready">
-        <item quantity="one">Take %1$d Ready</item>
-        <item quantity="other">Take %1$d Ready</item>
+        <item quantity="one">Take %1$d ready</item>
+        <item quantity="other">Take %1$d ready</item>
     </plurals>
-    <string name="alarm_take_dose">Take Dose</string>
-    <string name="alarm_take_all">Take All (%1$d)</string>
+    <string name="alarm_take_dose">Take dose</string>
+    <string name="alarm_take_all">Take all (%1$d)</string>
     <string name="alarm_snooze">Snooze %1$dm</string>
-    <string name="alarm_skip_dose">Skip Dose</string>
-    <string name="alarm_skip_all">Skip All</string>
+    <string name="alarm_snooze_more_options">More snooze times</string>
+    <string name="alarm_snooze_option">%1$s · %2$s</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="alarm_skip_dose">Skip dose</string>
+    <string name="alarm_skip_all">Skip all</string>
     <string name="alarm_dose">Dose: %1$s</string>
     <string name="alarm_site_last">(Last: %1$s)</string>
     <string name="alarm_draw">Draw: %1$s</string>
@@ -1108,6 +1126,8 @@
     <string name="vm_skipped">Skipped %1$s</string>
     <string name="vm_snoozed_until">Snoozed until %1$s</string>
     <string name="vm_marked_not_taken">Marked %1$s as not taken</string>
+    <string name="vm_skip_cleared">Cleared skip for %1$s</string>
+    <string name="vm_snooze_cancelled">Cancelled snooze for %1$s</string>
     <plurals name="vm_logged_doses">
         <item quantity="one">Logged %1$d dose</item>
         <item quantity="other">Logged %1$d doses</item>

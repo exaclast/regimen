@@ -1,6 +1,6 @@
 # Regimen Backlog
 
-The one list of everything still to do. Last reconciled 2026-11-15 against `"Complete M5 (v1.0): auto backups, adaptive layout, and release gates"` on `main`.
+The one list of everything still to do. Last reconciled 2026-11-29 against `v1.0.0-beta3` (`362705b`) and UX audit Phase 1 on `main`.
 
 | Other documents | What's in them |
 |-----------------|----------------|
@@ -14,7 +14,7 @@ The one list of everything still to do. Last reconciled 2026-11-15 against `"Com
 
 ## How to use this file
 
-**Adding something.** Add one row in the matching area, using the next free number (next: **T-130**). IDs never change
+**Adding something.** Add one row in the matching area, using the next free number (next: **T-143**). IDs never change
 or get reused. One sentence is enough; anything longer goes in `designs/`. An audit or device pass adds rows here, and its
 raw report goes in `archive/`.
 
@@ -61,8 +61,9 @@ is not part of the v1.0 promise.
 
 ### Up next
 
-v1.0 (M5) is in beta (`v1.0.0-beta2`); next priorities:
+v1.0 (M5) is in beta (`v1.0.0-beta3`); next priorities:
 
+0. **Pre-1.0.0 UX audit polish (`T-131`–`T-142`):** Phase 1 (`T-131`–`T-136`) is shipped; Phase 2 (`T-137`–`T-142`) covers layout, form ergonomics, detail scannability, and TalkBack polish before final `1.0.0`.
 1. **RxCUI, NPI, ICD-10, & DSLD lookup (`T-124`, `T-126`, `T-129`, `T-128`):** Exact/probable OpenFDA NDC + manufacturer match falling back to RxNorm (`rxcui` SCD/SBD); CMS NPPES provider lookup (NUCC `taxonomyCode`, `credential`, `practiceNpi`; optional `npi` shipped); opt-in ICD-10-CM lookup (`Indication.icd10` shipped); OpenFDA Rx/OTC auto-detection and NIH DSLD dietary supplement lookup
 2. **M4 (Everyday features):** App lock (**T-097**), home-screen widget (**T-100**), refill and supply tracking (**T-095**), combined daily limits (**T-096**)
 3. **M2 (Adaptive):** List-detail two-pane scenes (**T-069**), desktop/wide Today grid (**T-070**), two-column editors (**T-071**), keyboard shortcuts and tooltips (**T-073**, **T-074**)
@@ -94,6 +95,7 @@ v1.0 (M5) is in beta (`v1.0.0-beta2`); next priorities:
 | T-114 | Reminders and the alarm screen don't say a dose is new; only Today flags the first dose after a titration step | P3 | S | — | T-113 |
 | T-120 | Localization left-overs: a lint check for hardcoded Compose text (Android Lint only checks XML). Still English by design: the default dose window names and site presets (stored data), the demo data, the backup file name, the "See package" strength placeholder, and the model prompt | P3 | S | — | — |
 | T-115 | "Plan a change" can't set injection details: they change from a date only through the medication editor's "From a date". Fine for now; revisit if planning equipment changes ahead is common | P3 | M | — | T-113 |
+| T-137 | Today top bar & missed-window polish: remove 48 dp invisible `Go to today` gap, add `"Take N ready"` option + limit summary in `Take all` pacing dialog, soften crimson missed-window styling when all doses are snoozed, calm rest-day `EmptyDayCard` copy, clickable `DONE` window header, `DayLogList` edit cue, and `DoseCard` 3-button row font-scale wrap | P2 | S | M5 | UX pass |
 
 ### Medication data and label scanning
 
@@ -113,6 +115,8 @@ v1.0 (M5) is in beta (`v1.0.0-beta2`); next priorities:
 |----|------|-----|------|------|-----|
 | T-047 | Guided add-medication flow (identify → dose → schedule → limits → details): generic name before brand, short dropdown values, unit suffixes, explain disabled scan buttons | P2 | L | — | U18, F2, P2 |
 | T-049 | Create an acute indication from the medication editor, pre-filled from the course | P3 | M | — | roadmap |
+| T-138 | Medication & Supplement editor form ergonomics: collapsible `Indications` section, surface blank required fields in `"Fix to save"` banner, error indicator on collapsed `CollapsibleFormSection`, add error banner to `ScheduleEditorScreen`, add `isError` to `DatePickerField`, include `Max Daily Amount` in `PacingEditorSection` summary, and `ImeAction`/`KeyboardCapitalization` across editors | P2 | M | M5 | UX pass |
+| T-141 | NPI & ICD-10 input validation hints: show digit count / format guidance when non-empty and incomplete/invalid instead of silently saving partial codes | P2 | S | M5 | UX pass |
 
 ### Data integrity and sync readiness
 
@@ -142,6 +146,9 @@ Measurements and device notes are in `designs/form-factors.md`.
 | T-080 | (partial) Specific-dates calendar always starts on Sunday (TalkBack role and full date label shipped in v1.0) | P3 | S | — | Low |
 | T-082 | Search is inconsistent: app bar on Medications, inline box on Indications, none on Providers | P3 | S | — | O10 |
 | T-083 | Expressive polish: short nav bar, type scale and `Shapes`, progress ring and haptic on completing the day, motion, newer M3 components, empty-state art, Live Update notifications | P3 | M | — | P2, P3, U26 |
+| T-139 | Detail screens scannability & actions: Medication Detail (collapse empty Pacing rows, trailing chevrons on clickable Indication/Prescriber rows, fix `"Source: Prescribed"` / `"Prescribed:"` repetition, supplement-aware copy & skipped-log amount fix, `AdjustmentEditorScreen` blank-strength label); Indication Detail (drop redundant Type/Status/Diagnosis rows, unify date format, tappable Secondary/Primary links, preserve `icd10` in `"Had this again"`); Provider Detail (Copy actions for Phone/Email/NPI/ICD-10 with fallback snackbar, `Edit` action on prescribed meds, fix `ProviderIndicationsDialog` past-indication filtering & `rememberSaveable`) | P2 | S | M5 | UX pass |
+| T-140 | Care tab, List & Settings polish: pin Care `Indications | Providers` switcher & preserve `query`/`showPast`; Settings hub live attention badges; SettingsReminders `min` vs `m` consistency & dim snooze/repeat when global reminders off; DoseWindowEditor disabled alarm switch subtitle & overnight `"ends the next day"` + >12 h warning; SettingsBackup disabled `Back up now` cue, don't auto-enable on folder change while off, clickable error-card chevrons; `NanoAiCard` don't auto-jump on failure & disable while initiating; `MedicationListScreen` empty-list search, Finished `Hide` during search, IME Search dismiss | P2 | S | M5 | UX pass |
+| T-142 | Accessibility & TalkBack pass: add `contentDescription` on collapsed Extended FABs across Medications/Supplements/Care/Indications/Providers, merge `DatePickerField`/`TimePickerField` into a single TalkBack focus node, add `Mild`/`Life-threatening` captions + `stateDescription` on Severity `Slider`, raise link-picker checkbox rows & `SpecificDatesPicker` cells to >=48 dp, add `heading()` semantics on Today windows / editor section titles, and parameterize `SitesEditorSection` action labels with site name | P2 | S | M5 | UX pass |
 
 ### Build and code quality
 
@@ -171,6 +178,7 @@ Designs are in `designs/features.md` and `designs/sync-and-backup.md`.
 | T-104 | Plain-language schedule creation with Gemini Nano | P3 | L | — | T-014, T-015, T-030, T-057 | O11 |
 | T-105 | Share Gemini Nano scaffolding between label and schedule parsing, if T-104 duplicates it | P3 | M | — | T-104 | O11 |
 | T-125 | HL7 FHIR R4 export and import (`Bundle` mapper over `RegimenSnapshot` for `Patient`, `Practitioner`/`PractitionerRole`, `Condition`, `AllergyIntolerance`, `Medication`, prescribed `MedicationRequest` vs OTC/supplement `MedicationStatement`, and `MedicationAdministration` with UCUM/SNOMED/`rxcui` mappings) | P2 | L | M8 | T-124, T-126 | — |
+| T-130 | NFC tag automations: tap a tag on a bottle/box or pill organizer to log the next due dose for an individual medication/supplement or take all due doses in a dose window, respecting pacing guardrails and site prompts | P2 | M | — | | new |
 
 ### Wear OS
 

@@ -712,31 +712,37 @@ fun RegimenApp(
             }
 
             entry<Route.BackupEncryption> { key ->
+              val recoveryCode by viewModel.transientRecoveryCode.collectAsStateWithLifecycle()
               BackupEncryptionScreen(
                 mode = key.mode,
+                recoveryCode = recoveryCode,
+                onRecoveryCodeChange = viewModel::setTransientRecoveryCode,
                 onSetUp = viewModel::setUpBackupEncryption,
                 onChange = viewModel::changeBackupPassphrase,
                 onReveal = viewModel::revealRecoveryCode,
                 onUnlockDevice = viewModel::unlockDeviceBackupKey,
                 onReset = {
-                  navigator.back()
+                  viewModel.clearTransientRecoveryCode()
+                  navigator.backFrom(key)
                   navigator.navigate(Route.BackupEncryption(BackupEncryptionMode.RESET))
                 },
                 onDone = { changed ->
+                  viewModel.clearTransientRecoveryCode()
                   if (changed && key.mode == BackupEncryptionMode.CHANGE) {
-                    Toast.makeText(context, resources.getString(R.string.backup_passphrase_changed), Toast.LENGTH_SHORT).show()
+                    viewModel.postMessage(R.string.backup_passphrase_changed)
                   } else if (changed && key.mode == BackupEncryptionMode.UNLOCK_DEVICE) {
-                    Toast.makeText(context, resources.getString(R.string.backup_key_unlocked), Toast.LENGTH_SHORT).show()
+                    viewModel.postMessage(R.string.backup_key_unlocked)
                   }
-                  navigator.back()
+                  navigator.backFrom(key)
                 },
                 onClose = {
+                  viewModel.clearTransientRecoveryCode()
                   // Leaving setup without a passphrase cancels a pending export or auto-backup enable.
                   if (!backupEncryptionConfigured) {
                     viewModel.consumePendingExport()
                     viewModel.consumePendingAutoBackupSetup()
                   }
-                  navigator.back()
+                  navigator.backFrom(key)
                 },
               )
             }
@@ -749,9 +755,10 @@ fun RegimenApp(
                 onApply = viewModel::applyRestore,
                 onSetPassphrase = viewModel::setPassphraseAfterRecovery,
                 onSkipPassphrase = viewModel::skipPassphraseAfterRecovery,
+                onClearError = viewModel::clearRestoreError,
                 onClose = {
                   viewModel.resetRestore()
-                  if (navigator.current is Route.BackupRestore) navigator.back()
+                  if (navigator.current is Route.BackupRestore) navigator.backFrom(Route.BackupRestore)
                 },
               )
             }

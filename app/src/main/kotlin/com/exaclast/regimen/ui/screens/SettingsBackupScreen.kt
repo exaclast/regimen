@@ -84,7 +84,6 @@ fun SettingsBackupScreen(
   onResetSampleData: (() -> Unit)? = null,
   onBack: () -> Unit,
 ) {
-  var statusMessage by remember { mutableStateOf<String?>(null) }
   val exportEncryptedLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.CreateDocument(BackupFiles.MIME_TYPE),
   ) { uri -> uri?.let { onExportBackup(it, true) } }
@@ -243,14 +242,6 @@ fun SettingsBackupScreen(
               }
             }
           }
-        }
-        statusMessage?.let {
-          Text(
-            it,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-          )
         }
       }
 
@@ -453,7 +444,6 @@ fun SettingsBackupScreen(
   }
 
   if (confirmDemo && onResetSampleData != null) {
-    val demoLoadedMessage = stringResource(R.string.settings_demo_loaded)
     ConfirmDialog(
       title = stringResource(R.string.demo_load_title),
       text = stringResource(R.string.settings_demo_text),
@@ -462,7 +452,6 @@ fun SettingsBackupScreen(
       onConfirm = {
         confirmDemo = false
         onResetSampleData()
-        statusMessage = demoLoadedMessage
       },
       onDismiss = { confirmDemo = false },
     )
@@ -483,7 +472,6 @@ fun SettingsBackupScreen(
   }
 
   if (confirmClear) {
-    val allDeletedMessage = stringResource(R.string.settings_all_deleted)
     ConfirmDialog(
       title = stringResource(R.string.settings_delete_all_title),
       text = stringResource(R.string.settings_delete_all_text),
@@ -492,7 +480,6 @@ fun SettingsBackupScreen(
       onConfirm = {
         confirmClear = false
         onClearAllData()
-        statusMessage = allDeletedMessage
       },
       onDismiss = { confirmClear = false },
     )

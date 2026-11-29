@@ -54,6 +54,7 @@ fun CareScreen(
       snapshot = snapshot,
       onOpenIndication = onOpenIndication,
       onAddIndication = onAddIndication,
+      onOpenSummary = onOpenSummary,
     )
     return
   }
@@ -62,6 +63,7 @@ fun CareScreen(
       snapshot = snapshot,
       onOpenProvider = onOpenProvider,
       onAddProvider = onAddProvider,
+      onOpenSummary = onOpenSummary,
     )
     return
   }

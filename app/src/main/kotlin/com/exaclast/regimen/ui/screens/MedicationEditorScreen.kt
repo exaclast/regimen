@@ -25,7 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -458,21 +461,29 @@ internal fun SitesEditorSection(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          fun addSite() {
+            val trimmed = newCustomSite.trim()
+            if (trimmed.isNotEmpty() && sites.none { it.equals(trimmed, ignoreCase = true) }) {
+              sites.add(trimmed)
+              onSitesChanged()
+            }
+            onNewCustomSiteChange("")
+          }
           OutlinedTextField(
             value = newCustomSite,
             onValueChange = onNewCustomSiteChange,
             label = { Text(stringResource(R.string.editor_add_custom_site)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+              capitalization = KeyboardCapitalization.Words,
+              imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { addSite() }),
             modifier = Modifier.weight(1f),
           )
           OutlinedButton(
-            onClick = {
-              if (newCustomSite.isNotBlank()) {
-                sites.add(newCustomSite.trim())
-                onSitesChanged()
-                onNewCustomSiteChange("")
-              }
-            },
+            enabled = newCustomSite.isNotBlank(),
+            onClick = ::addSite,
           ) {
             Text(stringResource(R.string.action_add))
           }
@@ -956,6 +967,17 @@ fun MedicationEditorScreen(
     } else null
 
     val medId = initialMedication?.id ?: java.util.UUID.randomUUID().toString()
+    val pendingSite = newCustomSite.trim().takeIf { it.isNotEmpty() }
+    val finalSites = if (form.hasSites) {
+      val list = sites.toList()
+      if (pendingSite != null && list.none { it.equals(pendingSite, ignoreCase = true) }) {
+        list + pendingSite
+      } else {
+        list
+      }
+    } else {
+      emptyList()
+    }
     val savedItem = Medication(
       id = medId,
       formulaName = formulaName.trim(),
@@ -966,7 +988,7 @@ fun MedicationEditorScreen(
       defaultDoseUnit = defaultDoseUnit,
       injectableDetails = injDetails,
       siteMode = if (form.hasSites) siteMode else SiteMode.OFF,
-      sites = if (form.hasSites) sites.toList() else emptyList(),
+      sites = finalSites,
       minIntervalMinutes = minIntervalMins,
       maxDailyDoses = maxDailyDosesCheck.validOrNull(),
       maxDailyAmount = maxDailyAmountCheck.validOrNull(),
@@ -1127,7 +1149,7 @@ fun MedicationEditorScreen(
                     }
                     if (allowFdaLookup) {
                       OutlinedButton(
-                        enabled = !isLookingUpNdc,
+                        enabled = !isLookingUpNdc && (brandName.isNotBlank() || formulaName.isNotBlank() || ndc11.isNotBlank()),
                         onClick = {
                           runCrossReferenceLookup(
                             DrugCrossReferenceCriteria(
@@ -1170,15 +1192,26 @@ fun MedicationEditorScreen(
                 }
 
                 if (!activeFeedback.isNullOrBlank()) {
-                  Text(
-                    text = activeFeedback,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (ndcErrorText != null) {
-                      MaterialTheme.colorScheme.error
-                    } else {
-                      MaterialTheme.colorScheme.primary
-                    },
-                  )
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    if (isLookingUpNdc) {
+                      CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                      )
+                    }
+                    Text(
+                      text = activeFeedback,
+                      style = MaterialTheme.typography.labelSmall,
+                      color = if (ndcErrorText != null) {
+                        MaterialTheme.colorScheme.error
+                      } else {
+                        MaterialTheme.colorScheme.primary
+                      },
+                    )
+                  }
                 }
               }
             }
@@ -1521,14 +1554,32 @@ fun MedicationEditorScreen(
               label = { Text(stringResource(R.string.adjust_ndc_label)) },
               placeholder = { Text(stringResource(R.string.editor_ndc_hint)) },
               singleLine = true,
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              isError = ndcErrorText != null,
+              supportingText = (ndcErrorText ?: ndcStatusText)?.let { msg -> { Text(msg) } },
+              keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = if (allowFdaLookup && ndc11.isNotBlank()) ImeAction.Search else ImeAction.Next,
+              ),
+              keyboardActions = KeyboardActions(
+                onSearch = {
+                  if (allowFdaLookup && ndc11.isNotBlank() && !isLookingUpNdc) {
+                    runNdcOrBarcodeLookup(ndc11)
+                  }
+                },
+              ),
               trailingIcon = {
                 if (allowFdaLookup && ndc11.isNotBlank()) {
                   TextButton(
                     enabled = !isLookingUpNdc,
                     onClick = { runNdcOrBarcodeLookup(ndc11) }
                   ) {
-                    if (ndcMatched) {
+                    if (isLookingUpNdc) {
+                      CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                      )
+                      Spacer(modifier = Modifier.width(4.dp))
+                    } else if (ndcMatched) {
                       Icon(
                         Icons.Default.Check,
                         contentDescription = null,

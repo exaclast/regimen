@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -109,7 +112,8 @@ fun SettingsScanningScreen(
     CenteredContentBox(
       modifier = Modifier
         .fillMaxSize()
-        .padding(padding),
+        .padding(padding)
+        .imePadding(),
     ) { extra ->
       LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -163,8 +167,15 @@ fun SettingsScanningScreen(
 fun PatientNameField(savedName: String, onSave: (String) -> Unit) {
   var text by rememberSaveable(savedName) { mutableStateOf(savedName) }
   val focusManager = LocalFocusManager.current
+  val currentText by rememberUpdatedState(text)
+  val currentSavedName by rememberUpdatedState(savedName)
+  val currentOnSave by rememberUpdatedState(onSave)
   fun commit() {
-    if (text.trim() != savedName) onSave(text.trim())
+    val trimmed = currentText.trim()
+    if (trimmed != currentSavedName) currentOnSave(trimmed)
+  }
+  DisposableEffect(Unit) {
+    onDispose { commit() }
   }
   Column {
     OutlinedTextField(
@@ -173,7 +184,10 @@ fun PatientNameField(savedName: String, onSave: (String) -> Unit) {
       label = { Text(stringResource(R.string.settings_label_name)) },
       supportingText = { Text(stringResource(R.string.settings_label_name_help)) },
       singleLine = true,
-      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        imeAction = ImeAction.Done,
+      ),
       keyboardActions = KeyboardActions(onDone = {
         commit()
         focusManager.clearFocus()

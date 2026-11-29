@@ -385,21 +385,23 @@ fun GroupItem(
   index: Int,
   count: Int,
   modifier: Modifier = Modifier,
+  containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
   onClick: (() -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
   val shape = groupItemShape(index, count)
-  val color = MaterialTheme.colorScheme.surfaceContainerLow
   if (onClick != null) {
-    Surface(onClick = onClick, shape = shape, color = color, modifier = modifier.fillMaxWidth()) { content() }
+    Surface(onClick = onClick, shape = shape, color = containerColor, modifier = modifier.fillMaxWidth()) { content() }
   } else {
-    Surface(shape = shape, color = color, modifier = modifier.fillMaxWidth()) { content() }
+    Surface(shape = shape, color = containerColor, modifier = modifier.fillMaxWidth()) { content() }
   }
 }
 
 /** Transparent list-item colors for rows that sit on a group surface. */
 @Composable
-fun groupListItemColors() = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+fun groupListItemColors(
+  containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
+) = ListItemDefaults.colors(containerColor = containerColor)
 
 /** Label/value row for detail screens. */
 @Composable
@@ -432,11 +434,12 @@ fun SwitchRow(
   modifier: Modifier = Modifier,
   subtitle: String? = null,
   enabled: Boolean = true,
+  containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
   ListItem(
     supportingContent = subtitle?.let { { Text(it) } },
     trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-    colors = groupListItemColors(),
+    colors = groupListItemColors(containerColor),
     modifier = modifier.toggleable(
       value = checked,
       enabled = enabled,
@@ -491,14 +494,15 @@ fun EditorScaffold(
   modifier: Modifier = Modifier,
   saveLabel: String = stringResource(R.string.action_save),
   hasUnsavedChanges: Boolean = false,
+  closeEnabled: Boolean = true,
   banner: (@Composable () -> Unit)? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   var confirmDiscard by rememberSaveable { mutableStateOf(false) }
   val handleClose = {
-    if (hasUnsavedChanges) confirmDiscard = true else onClose()
+    if (!closeEnabled) Unit else if (hasUnsavedChanges) confirmDiscard = true else onClose()
   }
-  BackHandler(enabled = hasUnsavedChanges) {
+  BackHandler(enabled = hasUnsavedChanges && closeEnabled) {
     confirmDiscard = true
   }
 
@@ -508,7 +512,7 @@ fun EditorScaffold(
       TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-          IconButton(onClick = handleClose) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close)) }
+          IconButton(onClick = handleClose, enabled = closeEnabled) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close)) }
         },
         actions = {
           TextButton(onClick = onSave, enabled = saveEnabled) { Text(saveLabel) }

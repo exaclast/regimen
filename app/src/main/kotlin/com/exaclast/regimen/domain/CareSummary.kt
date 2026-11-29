@@ -31,7 +31,7 @@ object CareSummary {
     val bullets: List<String> = emptyList(),
   )
 
-  data class Section(val title: String, val lines: List<Line>)
+  data class Section(val title: String, val lines: List<Line>, val isAlert: Boolean = false)
 
   data class Summary(val patientName: String, val sections: List<Section>) {
     val isEmpty: Boolean
@@ -91,8 +91,8 @@ object CareSummary {
       }
 
     val sections = listOf(
-      Section(texts.get(R.string.enum_allergen_drug_section), reactionLines(texts, drugReactions)),
-      Section(texts.get(R.string.summary_section_other_allergies), reactionLines(texts, otherReactions)),
+      Section(texts.get(R.string.enum_allergen_drug_section), reactionLines(texts, drugReactions), isAlert = true),
+      Section(texts.get(R.string.summary_section_other_allergies), reactionLines(texts, otherReactions), isAlert = true),
       Section(
         texts.get(R.string.summary_section_current),
         regimenMeds

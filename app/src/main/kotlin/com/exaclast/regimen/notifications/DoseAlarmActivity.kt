@@ -14,10 +14,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,18 +43,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.exaclast.regimen.ui.components.doseText
@@ -66,9 +76,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +94,7 @@ import com.exaclast.regimen.domain.DoseEngine
 import com.exaclast.regimen.domain.ScheduledDoseItem
 import com.exaclast.regimen.model.ClockPreferences
 import com.exaclast.regimen.model.DoseStatus
+import com.exaclast.regimen.model.ThemeMode
 import com.exaclast.regimen.ui.components.ContentMaxWidth
 import com.exaclast.regimen.ui.components.UiFormat
 import com.exaclast.regimen.ui.components.isCompactWindowHeight
@@ -103,8 +117,12 @@ class DoseAlarmActivity : ComponentActivity() {
 
   private var target by mutableStateOf(AlarmTarget(null, LocalDate.now().toString()))
   private var isDeviceLocked by mutableStateOf(false)
+  private var isRinging by mutableStateOf(false)
   private val ringTimeoutHandler = Handler(Looper.getMainLooper())
-  private val stopRinging = Runnable { AlarmRingtonePlayer.stop() }
+  private val stopRinging = Runnable {
+    isRinging = false
+    AlarmRingtonePlayer.stop()
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -130,11 +148,19 @@ class DoseAlarmActivity : ComponentActivity() {
     handleLaunch(intent, startRinging = savedInstanceState == null)
 
     setContent {
-      RegimenTheme {
+      val snapshot by repo.snapshot.collectAsState()
+      val settings = snapshot.settings
+      val useDarkTheme = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+      }
+      RegimenTheme(darkTheme = useDarkTheme, dynamicColor = settings.dynamicColor) {
         DoseAlarmScreen(
           bucketId = target.bucketId,
           dateIso = target.dateIso,
           isDeviceLocked = isDeviceLocked,
+          isRinging = isRinging,
           onRequestUnlock = { requestUnlock() },
           onTake = { items, finishAfter ->
             logAll(items, DoseStatus.TAKEN)
@@ -150,6 +176,7 @@ class DoseAlarmActivity : ComponentActivity() {
           },
           onOpenApp = ::openApp,
           onNothingPending = ::silence,
+          onSilence = ::silence,
           onDismiss = {
             silence()
             finish()
@@ -208,6 +235,7 @@ class DoseAlarmActivity : ComponentActivity() {
     }
 
     if (startRinging && intent.action == ACTION_RING) {
+      isRinging = true
       AlarmRingtonePlayer.play(this)
       ringTimeoutHandler.removeCallbacks(stopRinging)
       ringTimeoutHandler.postDelayed(stopRinging, RING_TIMEOUT_MILLIS)
@@ -258,6 +286,7 @@ class DoseAlarmActivity : ComponentActivity() {
   }
 
   private fun silence() {
+    isRinging = false
     ringTimeoutHandler.removeCallbacks(stopRinging)
     AlarmRingtonePlayer.stop()
   }
@@ -300,12 +329,14 @@ fun DoseAlarmScreen(
   bucketId: String?,
   dateIso: String,
   isDeviceLocked: Boolean = false,
+  isRinging: Boolean = false,
   onRequestUnlock: () -> Unit = {},
   onTake: (List<ScheduledDoseItem>, Boolean) -> Unit,
   onSnooze: (List<ScheduledDoseItem>, Int, Boolean) -> Unit,
   onSkip: (List<ScheduledDoseItem>, Boolean) -> Unit,
   onOpenApp: () -> Unit,
   onNothingPending: () -> Unit,
+  onSilence: () -> Unit = {},
   onDismiss: () -> Unit,
 ) {
   val repo = RegimenRepository.getInstance(androidx.compose.ui.platform.LocalContext.current)
@@ -353,17 +384,21 @@ fun DoseAlarmScreen(
     }
   }
 
-  // Pulsing animation for alarm urgency
-  val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
-  val pulseScale by infiniteTransition.animateFloat(
-    initialValue = 1f,
-    targetValue = 1.14f,
-    animationSpec = infiniteRepeatable(
-      animation = tween(900, easing = FastOutSlowInEasing),
-      repeatMode = RepeatMode.Reverse,
-    ),
-    label = "pulse_scale",
-  )
+  val shouldPulse = isRinging && activeItems.isNotEmpty()
+  val pulseScale = if (shouldPulse) {
+    val infiniteTransition = rememberInfiniteTransition(label = "alarm_pulse")
+    infiniteTransition.animateFloat(
+      initialValue = 1f,
+      targetValue = 1.14f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(900, easing = FastOutSlowInEasing),
+        repeatMode = RepeatMode.Reverse,
+      ),
+      label = "pulse_scale",
+    ).value
+  } else {
+    1f
+  }
 
   val compactHeight = isCompactWindowHeight()
   val largeFontScale = isLargeFontScale()
@@ -390,33 +425,40 @@ fun DoseAlarmScreen(
           Spacer(Modifier.height(16.dp))
         }
 
-        // Urgent animated pulsing bell
+        // Urgent animated pulsing bell when ringing, or calm neutral badge when silenced / all recorded.
+        val allRecorded = activeItems.isEmpty()
         Box(
           contentAlignment = Alignment.Center,
           modifier = Modifier.size(if (compactHeight) 56.dp else 96.dp),
         ) {
-          Box(
-            modifier = Modifier
-              .size(if (compactHeight) 52.dp else 88.dp)
-              .scale(pulseScale)
-              .background(
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                shape = CircleShape,
-              )
-          )
+          if (shouldPulse) {
+            Box(
+              modifier = Modifier
+                .size(if (compactHeight) 52.dp else 88.dp)
+                .scale(pulseScale)
+                .background(
+                  color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                  shape = CircleShape,
+                )
+            )
+          }
           Box(
             modifier = Modifier
               .size(if (compactHeight) 44.dp else 72.dp)
               .background(
-                color = MaterialTheme.colorScheme.errorContainer,
+                color = if (allRecorded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
                 shape = CircleShape,
               ),
             contentAlignment = Alignment.Center,
           ) {
             Icon(
-              imageVector = Icons.Default.NotificationsActive,
+              imageVector = when {
+                allRecorded -> Icons.Default.CheckCircle
+                isRinging -> Icons.Default.NotificationsActive
+                else -> Icons.Default.Alarm
+              },
               contentDescription = null,
-              tint = MaterialTheme.colorScheme.onErrorContainer,
+              tint = if (allRecorded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
               modifier = Modifier.size(if (compactHeight) 24.dp else 36.dp),
             )
           }
@@ -436,15 +478,30 @@ fun DoseAlarmScreen(
 
         val bucketTitle = bucket?.name ?: stringResource(R.string.alarm_dose_window)
         Text(
-          text = stringResource(R.string.alarm_window_ended, bucketTitle),
+          text = if (allRecorded) bucketTitle else stringResource(R.string.alarm_window_ended, bucketTitle),
           style = MaterialTheme.typography.labelLarge.copy(
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
           ),
-          color = MaterialTheme.colorScheme.error,
+          color = if (allRecorded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
           textAlign = TextAlign.Center,
-          modifier = Modifier.padding(top = 4.dp),
+          modifier = Modifier
+            .padding(top = 4.dp)
+            .semantics { heading() },
         )
+
+        if (isRinging && !allRecorded) {
+          Spacer(Modifier.height(8.dp))
+          FilledTonalButton(
+            onClick = onSilence,
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+          ) {
+            Icon(Icons.Default.NotificationsOff, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.alarm_silence))
+          }
+        }
 
         Spacer(Modifier.height(if (compactHeight) 10.dp else 16.dp))
 
@@ -527,12 +584,12 @@ fun DoseAlarmScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        val snoozeLabel = stringResource(R.string.alarm_snooze, snapshot.settings.snoozeMinutes)
         AlarmSecondaryActions(
           largeFontScale = largeFontScale,
-          snoozeLabel = snoozeLabel,
+          snoozeMinutes = snapshot.settings.snoozeMinutes,
           dismissLabel = stringResource(R.string.action_dismiss),
-          onSnooze = { onSnooze(activeItems, snapshot.settings.snoozeMinutes, true) },
+          onSnooze = { minutes -> onSnooze(activeItems, minutes, true) },
+          onSilence = onSilence,
           onSecondary = onDismiss,
         )
       } else {
@@ -569,7 +626,6 @@ fun DoseAlarmScreen(
           count == 1 -> stringResource(R.string.alarm_take_dose)
           else -> stringResource(R.string.alarm_take_all, count)
         }
-        val snoozeLabel = stringResource(R.string.alarm_snooze, snapshot.settings.snoozeMinutes)
         val skipLabel = stringResource(if (count == 1) R.string.alarm_skip_dose else R.string.alarm_skip_all)
 
         Column(
@@ -577,7 +633,7 @@ fun DoseAlarmScreen(
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Button(
-            onClick = { if (readyItems.isEmpty()) onOpenApp() else onTake(readyItems, true) },
+            onClick = { if (readyItems.isEmpty()) onOpenApp() else onTake(readyItems, readyItems.size == count) },
             modifier = Modifier
               .fillMaxWidth()
               .heightIn(min = 56.dp),
@@ -598,9 +654,10 @@ fun DoseAlarmScreen(
 
           AlarmSecondaryActions(
             largeFontScale = largeFontScale,
-            snoozeLabel = snoozeLabel,
+            snoozeMinutes = snapshot.settings.snoozeMinutes,
             dismissLabel = skipLabel,
-            onSnooze = { onSnooze(activeItems, snapshot.settings.snoozeMinutes, true) },
+            onSnooze = { minutes -> onSnooze(activeItems, minutes, true) },
+            onSilence = onSilence,
             onSecondary = { onSkip(activeItems, true) },
           )
         }
@@ -613,9 +670,10 @@ fun DoseAlarmScreen(
 @Composable
 private fun AlarmSecondaryActions(
   largeFontScale: Boolean,
-  snoozeLabel: String,
+  snoozeMinutes: Int,
   dismissLabel: String,
-  onSnooze: () -> Unit,
+  onSnooze: (Int) -> Unit,
+  onSilence: () -> Unit,
   onSecondary: () -> Unit,
 ) {
   if (largeFontScale) {
@@ -623,17 +681,12 @@ private fun AlarmSecondaryActions(
       modifier = Modifier.fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      FilledTonalButton(
-        onClick = onSnooze,
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(min = 50.dp),
-        shape = RoundedCornerShape(14.dp),
-      ) {
-        Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(snoozeLabel, textAlign = TextAlign.Center)
-      }
+      SnoozeSplitButton(
+        snoozeMinutes = snoozeMinutes,
+        onSnooze = onSnooze,
+        onSilence = onSilence,
+        modifier = Modifier.fillMaxWidth(),
+      )
 
       OutlinedButton(
         onClick = onSecondary,
@@ -651,18 +704,14 @@ private fun AlarmSecondaryActions(
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(10.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      FilledTonalButton(
-        onClick = onSnooze,
-        modifier = Modifier
-          .weight(1f)
-          .heightIn(min = 50.dp),
-        shape = RoundedCornerShape(14.dp),
-      ) {
-        Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(snoozeLabel, maxLines = 2, textAlign = TextAlign.Center)
-      }
+      SnoozeSplitButton(
+        snoozeMinutes = snoozeMinutes,
+        onSnooze = onSnooze,
+        onSilence = onSilence,
+        modifier = Modifier.weight(1.15f),
+      )
 
       OutlinedButton(
         onClick = onSecondary,
@@ -677,6 +726,102 @@ private fun AlarmSecondaryActions(
       }
     }
   }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SnoozeSplitButton(
+  snoozeMinutes: Int,
+  onSnooze: (Int) -> Unit,
+  onSilence: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var menuExpanded by remember { mutableStateOf(false) }
+  val chevronRotation by animateFloatAsState(
+    targetValue = if (menuExpanded) 180f else 0f,
+    label = "snooze_chevron_rotation",
+  )
+
+  Box(modifier = modifier) {
+    SplitButtonLayout(
+      modifier = Modifier.fillMaxWidth(),
+      leadingButton = {
+        SplitButtonDefaults.TonalLeadingButton(
+          onClick = { onSnooze(snoozeMinutes) },
+          modifier = Modifier.heightIn(min = 50.dp),
+        ) {
+          Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.alarm_snooze, snoozeMinutes),
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+          )
+        }
+      },
+      trailingButton = {
+        SplitButtonDefaults.TonalTrailingButton(
+          checked = menuExpanded,
+          onCheckedChange = { expanded ->
+            if (expanded) onSilence()
+            menuExpanded = expanded
+          },
+          modifier = Modifier.heightIn(min = 50.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.alarm_snooze_more_options),
+            modifier = Modifier
+              .size(20.dp)
+              .rotate(chevronRotation),
+          )
+        }
+      },
+    )
+
+    DropdownMenu(
+      expanded = menuExpanded,
+      onDismissRequest = { menuExpanded = false },
+    ) {
+      val baseMillis = remember(menuExpanded) { System.currentTimeMillis() }
+      snoozeMultiples(snoozeMinutes).forEach { minutes ->
+        DropdownMenuItem(
+          leadingIcon = {
+            Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
+          },
+          text = {
+            Text(
+              stringResource(
+                R.string.alarm_snooze_option,
+                formatSnoozeDuration(minutes),
+                UiFormat.time(baseMillis + minutes * 60_000L),
+              )
+            )
+          },
+          onClick = {
+            menuExpanded = false
+            onSnooze(minutes)
+          },
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun formatSnoozeDuration(minutes: Int): String {
+  val hours = minutes / 60
+  val mins = minutes % 60
+  return when {
+    hours > 0 && mins > 0 -> stringResource(R.string.duration_hours_minutes, hours, mins)
+    hours > 0 -> stringResource(R.string.duration_hours, hours)
+    else -> stringResource(R.string.duration_minutes, mins)
+  }
+}
+
+internal fun snoozeMultiples(baseMinutes: Int): List<Int> {
+  val safeBase = baseMinutes.coerceAtLeast(1)
+  return listOf(2, 3, 4).map { safeBase * it }
 }
 
 @Composable
@@ -703,11 +848,19 @@ private fun AlarmItemCard(
     ) {
       // Name and strength stack: a long strength beside the name would squeeze the name into a sliver.
       Text(
-        text = med.displayTitle,
+        text = med.primaryName,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth(),
       )
+      med.secondaryName?.takeIf { it.isNotBlank() }?.let { secondary ->
+        Text(
+          text = secondary,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       if (med.strength.isNotBlank()) {
         Text(
           text = med.strength,
@@ -756,7 +909,7 @@ private fun AlarmItemCard(
       med.injectableOrNull?.let { inj ->
         val draw = inj.formattedDrawNeedle()?.takeUnless { med.form.isPrefilledInjector }?.let { stringResource(R.string.alarm_draw, it) }
         val inject = inj.formattedInjectNeedle()?.let { stringResource(R.string.alarm_inject, it) }
-        val needles = listOfNotNull(draw, inject).joinToString(" • ")
+        val needles = listOfNotNull(draw, inject).joinToString(" · ")
         if (needles.isNotEmpty()) {
           Spacer(Modifier.height(4.dp))
           Text(

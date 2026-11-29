@@ -276,7 +276,12 @@ class RegimenViewModel(application: Application) : AndroidViewModel(application)
     val existing = item.existingLog ?: return
     viewModelScope.launch {
       withContext(Dispatchers.IO) { repository.deleteDoseLog(existing.id) }
-      post(str(R.string.vm_marked_not_taken, item.medication.primaryName), UndoAction.RestoreDeletedLog(existing))
+      val msgRes = when (existing.status) {
+        DoseStatus.TAKEN -> R.string.vm_marked_not_taken
+        DoseStatus.SKIPPED -> R.string.vm_skip_cleared
+        DoseStatus.SNOOZED -> R.string.vm_snooze_cancelled
+      }
+      post(str(msgRes, item.medication.primaryName), UndoAction.RestoreDeletedLog(existing))
     }
   }
 
@@ -484,9 +489,17 @@ class RegimenViewModel(application: Application) : AndroidViewModel(application)
     DoseNotificationManager.refresh(getApplication(), s)
   }
 
-  fun clearAllUserData() = repository.clearAllUserData()
+  fun clearAllUserData() {
+    repository.clearAllUserData()
+    post(str(R.string.settings_all_deleted))
+  }
 
-  fun resetToSampleData() = repository.resetToSampleData()
+  fun resetToSampleData() {
+    repository.resetToSampleData()
+    post(str(R.string.settings_demo_loaded))
+  }
+
+  fun postMessage(@StringRes resId: Int) = post(str(resId))
 
   /** Sends a labelled test notification with no dose actions. */
   fun sendTestReminder(stage: DoseNotificationStage, targetLabel: String?): Boolean {
@@ -526,6 +539,26 @@ class RegimenViewModel(application: Application) : AndroidViewModel(application)
 
   private val _restoreState = MutableStateFlow<RestoreUiState>(RestoreUiState.Idle)
   val restoreState: StateFlow<RestoreUiState> = _restoreState
+
+  /** Transient recovery code held in ViewModel memory across rotation/fold, never written to Bundle. */
+  private val _transientRecoveryCode = MutableStateFlow<String?>(null)
+  val transientRecoveryCode: StateFlow<String?> = _transientRecoveryCode
+
+  fun setTransientRecoveryCode(code: String?) {
+    _transientRecoveryCode.value = code
+  }
+
+  fun clearTransientRecoveryCode() {
+    _transientRecoveryCode.value = null
+  }
+
+  fun clearRestoreError() {
+    when (val s = _restoreState.value) {
+      is RestoreUiState.Locked -> if (s.error != null) _restoreState.value = s.copy(error = null)
+      is RestoreUiState.SetNewPassphrase -> if (s.error != null) _restoreState.value = s.copy(error = null)
+      else -> {}
+    }
+  }
 
   private fun refreshBackupKeyStatus() {
     val status = backup.keys.status()
