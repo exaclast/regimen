@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Circular Progress Track (open at top-right and at bottom for DEV badge) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M 76.53,38.23 A 27.5,27.5 0 0,1 71.68,75.07 M 36.32,75.07 A 27.5,27.5 0 0,1 69.77,31.47">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="27"
+                android:startY="81"
+                android:endX="81"
+                android:endY="27">
+                <item android:offset="0.0" android:color="#F4511E" />
+                <item android:offset="0.45" android:color="#FB8C00" />
+                <item android:offset="1.0" android:color="#FFC107" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Slanted Capsule: Solid Half (bottom-left) -->
+    <path
+        android:pathData="M 59.66,60.36 L 53.29,66.73 A 8.5,8.5 0 0,1 41.27,54.71 L 47.64,48.34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="42"
+                android:startY="66"
+                android:endX="58"
+                android:endY="50">
+                <item android:offset="0.0" android:color="#F4511E" />
+                <item android:offset="1.0" android:color="#FB8C00" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Slanted Capsule: Outline Half (top-right) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M 59.37,58.67 L 65.74,52.3 A 7.10,7.10 0 0,0 55.7,42.26 L 49.33,48.63">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="50"
+                android:startY="58"
+                android:endX="66"
+                android:endY="42">
+                <item android:offset="0.0" android:color="#FFA000" />
+                <item android:offset="1.0" android:color="#FFC107" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Diagonal-Slashed Tablet: Half 1 -->
+    <path
+        android:pathData="M 62.08,68.66 L 67.96,62.78 A 4.2,4.2 0 0,1 62.08,68.66 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="60"
+                android:startY="70"
+                android:endX="70"
+                android:endY="60">
+                <item android:offset="0.0" android:color="#FB8C00" />
+                <item android:offset="1.0" android:color="#FFB300" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Diagonal-Slashed Tablet: Half 2 -->
+    <path
+        android:pathData="M 61.24,67.82 L 67.12,61.94 A 4.2,4.2 0 0,0 61.24,67.82 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="60"
+                android:startY="70"
+                android:endX="70"
+                android:endY="60">
+                <item android:offset="0.0" android:color="#FB8C00" />
+                <item android:offset="1.0" android:color="#FFB300" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bottom DEV Pill Badge -->
+    <path
+        android:fillColor="#FFA000"
+        android:pathData="M 45.5,74.0 L 62.5,74.0 A 5.0,5.0 0 0,1 62.5,84.0 L 45.5,84.0 A 5.0,5.0 0 0,1 45.5,74.0 Z" />
+
+    <!-- DEV Text inside pill -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1E2028"
+        android:strokeWidth="1.55"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 45.6,76.3 L 45.6,81.7 L 47.0,81.7 A 2.7,2.7 0 0,0 47.0,76.3 Z M 55.8,76.3 L 52.1,76.3 L 52.1,81.7 L 55.8,81.7 M 52.1,79.0 L 55.1,79.0 M 58.1,76.3 L 60.25,81.7 L 62.4,76.3" />
+</vector>
