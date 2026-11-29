@@ -1,5 +1,6 @@
 package com.exaclast.regimen.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -81,6 +82,8 @@ class BackupKeyStore(context: Context) {
     return result
   }
 
+  // Key material must persist synchronously before returning.
+  @SuppressLint("ApplySharedPref")
   @Synchronized
   fun save(dataKey: ByteArray, envelope: BundleCrypto.KeyEnvelope) {
     require(BundleCrypto.keyId(dataKey) == envelope.keyId)
@@ -95,6 +98,8 @@ class BackupKeyStore(context: Context) {
     cachedStatus = KeyStatus.CONFIGURED
   }
 
+  // Clear prefs synchronously before deleting the Keystore entry.
+  @SuppressLint("ApplySharedPref")
   @Synchronized
   fun clear() {
     prefs.edit().clear().commit()

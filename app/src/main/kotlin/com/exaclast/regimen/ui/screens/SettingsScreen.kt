@@ -151,21 +151,23 @@ fun SettingsScreen(
         GroupedColumn {
           GroupItem(0, 2) {
             ListItem(
-              headlineContent = { Text(stringResource(R.string.settings_about_version)) },
               supportingContent = {
                 Text(stringResource(R.string.settings_about_version_value, versionText.first, versionText.second))
               },
               colors = groupListItemColors(),
-            )
+            ) {
+              Text(stringResource(R.string.settings_about_version))
+            }
           }
           GroupItem(1, 2) {
             ListItem(
-              headlineContent = { Text(stringResource(R.string.settings_about_repo)) },
               supportingContent = { Text(stringResource(R.string.settings_about_repo_desc)) },
               trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
               colors = groupListItemColors(),
               modifier = Modifier.clickable { runCatching { uriHandler.openUri(REPO_URL) } },
-            )
+            ) {
+              Text(stringResource(R.string.settings_about_repo))
+            }
           }
         }
       }

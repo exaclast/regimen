@@ -367,7 +367,7 @@ fun TodayScreen(
   val title = if (uiState.isToday) stringResource(R.string.today_title) else UiFormat.date(selectedDate)
   val progress = when {
     board.totalScheduledCount == 0 -> stringResource(R.string.today_nothing_scheduled)
-    else -> stringResource(R.string.today_progress, board.totalTakenCount, board.totalScheduledCount)
+    else -> pluralStringResource(R.plurals.today_progress, board.totalTakenCount, board.totalTakenCount, board.totalScheduledCount)
   }
   val subtitle = if (uiState.isToday) stringResource(R.string.today_subtitle, UiFormat.date(selectedDate), progress) else progress
 

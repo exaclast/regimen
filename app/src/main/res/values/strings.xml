@@ -6,7 +6,7 @@
   - Counts use <plurals>, never "1 thing" / "2 things" built in code.
   - Add a translation as res/values-xx/strings.xml; nothing else is needed (the locale list is generated).
 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Regimen</string>
     <string name="shortcut_summary_short">Health summary</string>
     <string name="shortcut_summary_long">Open health summary</string>
@@ -66,7 +66,6 @@
 
     <!-- Health summary screen -->
     <string name="summary_title">Health summary</string>
-    <string name="summary_as_of_today">As of today</string>
     <string name="summary_as_of_date">As of %1$s</string>
     <string name="summary_patient_as_of">%1$s · As of %2$s</string>
     <string name="summary_copied">Health summary copied</string>
@@ -319,7 +318,10 @@
     <string name="label_medication">Medication</string>
     <string name="today_title">Today</string>
     <string name="today_nothing_scheduled">Nothing scheduled</string>
-    <string name="today_progress">%1$d of %2$d taken</string>
+    <plurals name="today_progress">
+        <item quantity="one">%1$d of %2$d taken</item>
+        <item quantity="other">%1$d of %2$d taken</item>
+    </plurals>
     <string name="today_subtitle">%1$s · %2$s</string>
     <string name="today_previous_day">Previous day</string>
     <string name="today_next_day">Next day</string>
@@ -366,7 +368,6 @@
         <item quantity="other">%1$d skipped</item>
     </plurals>
     <string name="today_done_last_at">last at %1$s</string>
-    <string name="today_delete_log_title">Delete %1$s log?</string>
     <string name="today_no_medications">No medications yet</string>
     <string name="today_empty_with_meds">Add a medication and give it a schedule to see doses here.</string>
     <string name="today_empty_first_run">Add your medications and schedules to start tracking doses, restore a backup, or load demo data to explore.</string>
@@ -393,7 +394,6 @@
     <string name="take_now">Take now</string>
     <string name="take_early">Take early</string>
     <string name="take">Take</string>
-    <string name="taken_on_time">Taken on time</string>
     <string name="taken_at_other_time">Taken at another time…</string>
     <string name="take_different_site">Take at a different site…</string>
     <string name="mark_taken_on_time">Mark as taken on time (%1$s)</string>
@@ -514,7 +514,6 @@
     <string name="settings_category_backup">Backup and data</string>
     <string name="settings_category_backup_desc">Backups, encryption, restore, and data management</string>
     <string name="settings_category_appearance_desc">Theme and wallpaper colors</string>
-    <string name="settings_category_scanning">Label scanning and lookup</string>
     <string name="settings_category_scanning_desc">Gemini Nano scanner, OpenFDA lookup, and printed name</string>
     <string name="settings_category_diagnostics_desc">Test reminders and alarms</string>
     <string name="settings_about">About</string>
@@ -539,7 +538,6 @@
     <string name="settings_confirm_help">Ask before logging a scheduled dose</string>
     <string name="settings_windows">Dose windows</string>
     <string name="settings_restore_windows">Restore default windows</string>
-    <string name="settings_restore_windows_help">Morning, Afternoon, Evening, Bedtime</string>
     <string name="settings_restore_windows_title">Restore default windows?</string>
     <string name="settings_restore_windows_text">Morning, Afternoon, Evening and Bedtime go back to their default times. Custom windows are removed unless a medication is scheduled in them.</string>
     <string name="settings_restore_confirm">Restore</string>
@@ -556,12 +554,10 @@
     <string name="settings_wallpaper_colors">Wallpaper colors</string>
     <string name="settings_wallpaper_colors_help">Match your device\'s color palette</string>
     <string name="settings_scanning">Label scanning &amp; lookup</string>
-    <string name="settings_nano_unsupported">This device doesn\'t support on-device Gemini Nano label scanning. You can still enter medications manually and verify them with OpenFDA.</string>
-    <string name="nano_initiating">Initiating download via AICore...</string>
+    <string name="nano_initiating">Initiating download via AICore…</string>
     <string name="nano_download_failed">Download failed</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_test_turn_on">Turn on dose reminders first</string>
-    <string name="settings_test_no_dose">No scheduled dose today to test with</string>
     <string name="settings_test_generic">Sends a sample reminder</string>
     <string name="settings_test_uses">Uses %1$s</string>
     <string name="settings_test_reminder">Send a test reminder</string>
@@ -661,7 +657,6 @@
     <string name="setup_done_for_now">Done for now</string>
     <string name="perm_allow">Allow</string>
     <string name="perm_allow_named">Allow %1$s</string>
-    <string name="perm_granted">Granted</string>
     <string name="perm_active">Active</string>
     <string name="perm_notifications">1. Notifications</string>
     <string name="perm_notifications_granted">Granted — persistent window notifications &amp; alarms can be displayed</string>
@@ -673,10 +668,10 @@
     <string name="perm_full_screen_granted">Granted — end-of-window alarms open full screen over the lock screen</string>
     <string name="perm_full_screen_needed">Without this, end-of-window alarms only appear as a heads-up notification</string>
     <string name="nano_ready">Gemini Nano is downloaded and ready for on-device label parsing</string>
-    <string name="nano_downloading">Downloading model via AICore (~1.5 GB)...</string>
+    <string name="nano_downloading">Downloading model via AICore (~1.5 GB)…</string>
     <string name="nano_downloadable">Ready for download (~1.5 GB) — requires Wi-Fi and power/charging</string>
     <string name="nano_unsupported">Not supported on this hardware (manual OpenFDA search works everywhere)</string>
-    <string name="nano_checking">Checking on-device AI status...</string>
+    <string name="nano_checking">Checking on-device AI status…</string>
     <string name="nano_aicore_settings">AICore Settings</string>
     <string name="nano_download">Download</string>
     <string name="nano_title">On-Device AI (Gemini Nano / AICore)</string>
@@ -796,7 +791,7 @@
     <string name="med_key_ingredients">Key ingredients</string>
     <string name="med_started">Started</string>
     <string name="med_source">Source</string>
-    <string name="editor_ndc_hint">e.g. 00781-1852-20</string>
+    <string name="editor_ndc_hint" tools:ignore="TypographyDashes">e.g. 00781-1852-20</string>
     <string name="editor_lookup">Lookup</string>
     <string name="editor_none_selected">None selected</string>
     <string name="editor_prescribed_date">Prescribed date</string>
@@ -1042,9 +1037,12 @@
     <string name="summary_text_footer">From Regimen</string>
 
     <!-- FDA lookup results and errors (data/FdaNdcLookupService) -->
-    <string name="fda_hint_short_code">Scanned code \'%1$s\' is an internal packaging/lot code (%2$d digits), not an FDA NDC. Tap \'Scan Label\' to read the printed drug text instead.</string>
+    <plurals name="fda_hint_short_code">
+        <item quantity="one">Scanned code \'%1$s\' is an internal packaging/lot code (%2$d digit), not an FDA NDC. Tap \'Scan Label\' to read the printed drug text instead.</item>
+        <item quantity="other">Scanned code \'%1$s\' is an internal packaging/lot code (%2$d digits), not an FDA NDC. Tap \'Scan Label\' to read the printed drug text instead.</item>
+    </plurals>
     <string name="fda_hint_pharmacy">Pharmacy vial barcode (\'%1$s\') encodes a store prescription refill number rather than an FDA NDC. Tap \'Scan Label\' to read the printed medication text.</string>
-    <string name="fda_invalid_ndc">Please enter a valid NDC (e.g. 00781-1852 or 00781-1852-20), or tap \'Scan Label\' to read printed bottle text.</string>
+    <string name="fda_invalid_ndc" tools:ignore="TypographyDashes">Please enter a valid NDC (e.g. 00781-1852 or 00781-1852-20), or tap \'Scan Label\' to read printed bottle text.</string>
     <string name="fda_no_ndc_record">No matching FDA NDC record found for %1$s. Tap \'Scan Label\' to read the printed drug name &amp; strength.</string>
     <string name="fda_no_record_for_ndc_no_name">No matching FDA record found for NDC \'%1$s\', and no drug name was provided to cross-reference.</string>
     <string name="fda_enter_name">Scan a medication label or enter a Brand / Formula Name (or NDC) to cross-reference against OpenFDA.</string>
@@ -1108,7 +1106,7 @@
     <string name="backup_kind_providers">Providers</string>
     <string name="backup_kind_indications">Indications</string>
     <string name="backup_err_not_backup">This file isn\'t a Regimen backup</string>
-    <string name="backup_err_newer_format">Backup format %1$d needs a newer version of Regimen</string>
+    <string name="backup_err_newer_format" tools:ignore="PluralsCandidate">Backup format %1$d needs a newer version of Regimen</string>
     <string name="backup_err_wrong_passphrase">Incorrect passphrase</string>
     <string name="backup_err_wrong_key">This recovery code is for a different backup</string>
     <string name="backup_err_corrupted">The backup is damaged and can\'t be read</string>
@@ -1181,7 +1179,7 @@
 
     <!-- Field validation (ui/NumberInput) -->
     <string name="check_required">Required</string>
-    <string name="check_number_example">Enter a number, e.g. 0.5 or 1/2</string>
+    <string name="check_number_example" tools:ignore="TypographyFractions">Enter a number, e.g. 0.5 or 1/2</string>
     <string name="check_number_example_short">Enter a number, e.g. 4 or 0.5</string>
     <string name="check_greater_than_zero">Must be greater than 0</string>
     <string name="check_whole_number">Enter a whole number</string>
@@ -1213,7 +1211,10 @@
         <item quantity="one">%1$d dose due</item>
         <item quantity="other">%1$d doses due</item>
     </plurals>
-    <string name="notif_take_ready">Take %1$d ready</string>
+    <plurals name="notif_take_ready">
+        <item quantity="one">Take %1$d ready</item>
+        <item quantity="other">Take %1$d ready</item>
+    </plurals>
     <string name="notif_take">Take</string>
     <string name="notif_take_all">Take all</string>
     <string name="notif_open">Open</string>
@@ -1308,7 +1309,6 @@
         <item quantity="other">Last backup: %1$s · %2$d kept</item>
     </plurals>
     <string name="auto_backup_now">Back up now</string>
-    <string name="auto_backup_now_help">Write an encrypted backup to your chosen folder right away</string>
     <string name="auto_backup_err_permission">Folder permission was lost. Choose a backup folder again to resume automatic backups.</string>
     <string name="auto_backup_err_folder_missing">The backup folder couldn\'t be found. Choose another folder to resume automatic backups.</string>
     <string name="auto_backup_err_key_lost">Re-enter your backup passphrase so automatic backups can resume.</string>

@@ -233,7 +233,7 @@ object FdaNdcLookupService {
         return ParsedDrugBarcode(
           rawBarcode = rawInput,
           extractedNdc = cleaned,
-          nonNdcHint = Message(R.string.fda_hint_short_code, cleaned, digitsOnly.length),
+          nonNdcHint = Message(id = R.plurals.fda_hint_short_code, args = listOf(cleaned, digitsOnly.length), quantity = digitsOnly.length),
         )
       }
 

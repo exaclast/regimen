@@ -1,5 +1,6 @@
 package com.exaclast.regimen.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.exaclast.regimen.sync.AutoBackupRetention
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +77,8 @@ class AutoBackupPreferences(context: Context) {
     )
   }
 
+  // Called from WorkManager background work; status must hit disk before the worker finishes.
+  @SuppressLint("ApplySharedPref")
   private fun writeStatus(status: AutoBackupStatus) {
     prefs.edit().apply {
       putBoolean(KEY_ENABLED, status.enabled)

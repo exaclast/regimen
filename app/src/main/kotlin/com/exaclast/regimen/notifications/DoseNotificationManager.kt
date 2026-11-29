@@ -720,7 +720,7 @@ object DoseNotificationManager {
       .setDeleteIntent(action(DoseActionReceiver.ACTION_DISMISSED, 4))
     if (readyKeys.isNotEmpty()) {
       val takeLabel = when {
-        readyKeys.size < keys.size -> context.getString(R.string.notif_take_ready, readyKeys.size)
+        readyKeys.size < keys.size -> context.resources.getQuantityString(R.plurals.notif_take_ready, readyKeys.size, readyKeys.size)
         single -> context.getString(R.string.notif_take)
         else -> context.getString(R.string.notif_take_all)
       }

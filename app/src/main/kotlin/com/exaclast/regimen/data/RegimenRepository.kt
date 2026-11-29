@@ -1,5 +1,6 @@
 package com.exaclast.regimen.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.exaclast.regimen.domain.Adjustments
@@ -612,6 +613,8 @@ class RegimenRepository private constructor(context: Context) {
    * - [replace] = false: records are upserted (the bundle is already a merge result) and only the
    *   shared settings are taken; reminder and display settings stay as they are.
    */
+  // Settings and sync metadata commit synchronously right after the SQLite restore transaction.
+  @SuppressLint("ApplySharedPref")
   @Synchronized
   fun applyBundle(bundle: RegimenBackupBundle, replace: Boolean) {
     BackupFiles.validate(bundle)
