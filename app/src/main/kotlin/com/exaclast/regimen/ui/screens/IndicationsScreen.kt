@@ -2,12 +2,16 @@
 
 package com.exaclast.regimen.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,9 +28,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Replay
@@ -56,15 +63,25 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +94,9 @@ import com.exaclast.regimen.model.AllergenType
 import com.exaclast.regimen.model.Severity
 import com.exaclast.regimen.model.IndicationKind
 import com.exaclast.regimen.model.IndicationStatus
+import com.exaclast.regimen.model.texts
+import com.exaclast.regimen.ui.components.LocalSnackbarHostState
+import kotlinx.coroutines.launch
 import com.exaclast.regimen.ui.components.AdaptiveMediumTopAppBar
 import com.exaclast.regimen.ui.components.AdaptiveSingleChoiceRow
 import com.exaclast.regimen.ui.components.AppSnackbarHost
@@ -179,11 +199,12 @@ fun IndicationListScreen(
       )
     },
     floatingActionButton = {
+      val addLabel = stringResource(R.string.indications_add)
       ExtendedFloatingActionButton(
         onClick = onAddIndication,
         expanded = fabExpanded,
-        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-        text = { Text(stringResource(R.string.indications_add)) },
+        icon = { Icon(Icons.Default.Add, contentDescription = if (fabExpanded) null else addLabel) },
+        text = { Text(addLabel) },
       )
     },
     snackbarHost = { AppSnackbarHost() },
@@ -203,38 +224,34 @@ internal fun IndicationListBody(
   listState: LazyListState,
   onOpenIndication: (String) -> Unit,
   modifier: Modifier = Modifier,
-  topContent: (@Composable () -> Unit)? = null,
+  query: String? = null,
+  onQueryChange: ((String) -> Unit)? = null,
+  showPast: Boolean? = null,
+  onShowPastChange: ((Boolean) -> Unit)? = null,
 ) {
   val today = LocalDate.now()
   val res = LocalResources.current
-  var query by rememberSaveable { mutableStateOf("") }
-  var showPast by rememberSaveable { mutableStateOf(false) }
+  val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
+  var localQuery by rememberSaveable { mutableStateOf("") }
+  var localShowPast by rememberSaveable { mutableStateOf(false) }
+  val activeQuery = query ?: localQuery
+  val setQuery: (String) -> Unit = onQueryChange ?: { localQuery = it }
+  val activeShowPast = showPast ?: localShowPast
+  val setShowPast: (Boolean) -> Unit = onShowPastChange ?: { localShowPast = it }
 
   val (pastAll, currentAll) = snapshot.indications.partition { snapshot.isArchived(it, today) }
-  val current = currentAll.filter { it.matches(query) }
+  val current = currentAll.filter { it.matches(activeQuery) }
   // Suspected ones (not formally diagnosed) get a section of their own after the diagnosed ones.
   val currentGroups = IndicationTimeline.sections(current.filter { !it.suspected })
   val suspectedCurrent = current.filter { it.suspected }.sortedBy { it.name.lowercase() }
-  val past = pastAll.filter { it.matches(query) }
+  val past = pastAll.filter { it.matches(activeQuery) }
     .sortedByDescending { snapshot.indicationEnd(it)?.date ?: LocalDate.MIN }
   // Searching looks through past indications too.
-  val pastExpanded = showPast || query.isNotBlank()
+  val pastExpanded = activeShowPast || activeQuery.isNotBlank()
 
   if (snapshot.indications.isEmpty()) {
-    if (topContent != null) {
-      CenteredContentBox(modifier = modifier.fillMaxSize()) { extra ->
-        Column(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 16.dp + extra, end = 16.dp + extra, top = 8.dp),
-        ) {
-          topContent()
-          EmptyListMessage(stringResource(R.string.indications_empty), Modifier.weight(1f))
-        }
-      }
-    } else {
-      EmptyListMessage(stringResource(R.string.indications_empty), modifier)
-    }
+    EmptyListMessage(stringResource(R.string.indications_empty), modifier)
     return
   }
   CenteredContentBox(
@@ -246,27 +263,31 @@ internal fun IndicationListBody(
       contentPadding = ListContentPadding.addHorizontal(extra),
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-      if (topContent != null) {
-        item(key = "top-content") { topContent() }
-      }
       if (pastAll.isNotEmpty() || snapshot.indications.size > 6) {
         item(key = "search") {
           OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
+            value = activeQuery,
+            onValueChange = setQuery,
             placeholder = { Text(stringResource(R.string.indications_search)) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = if (query.isNotEmpty()) {
-              { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear)) } }
+            trailingIcon = if (activeQuery.isNotEmpty()) {
+              { IconButton(onClick = { setQuery("") }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear)) } }
             } else null,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+              onSearch = {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+              },
+            ),
             modifier = Modifier
               .fillMaxWidth()
               .padding(bottom = 12.dp),
           )
         }
       }
-      if (current.isEmpty() && query.isBlank()) {
+      if (current.isEmpty() && activeQuery.isBlank()) {
         item(key = "no-current") {
           Text(
             stringResource(R.string.indications_none_current),
@@ -301,10 +322,10 @@ internal fun IndicationListBody(
       if (pastAll.isNotEmpty()) {
         item(key = "past-header") {
           SectionHeader(
-            title = stringResource(R.string.indications_past, if (query.isBlank()) pastAll.size else past.size),
-            action = if (query.isBlank()) {
+            title = stringResource(R.string.indications_past, if (activeQuery.isBlank()) pastAll.size else past.size),
+            action = if (activeQuery.isBlank()) {
               {
-                TextButton(onClick = { showPast = !showPast }) { Text(stringResource(if (showPast) R.string.action_hide else R.string.action_show)) }
+                TextButton(onClick = { setShowPast(!activeShowPast) }) { Text(stringResource(if (activeShowPast) R.string.action_hide else R.string.action_show)) }
               }
             } else null,
           )
@@ -320,10 +341,10 @@ internal fun IndicationListBody(
           }
         }
       }
-      if (query.isNotBlank() && current.isEmpty() && past.isEmpty()) {
+      if (activeQuery.isNotBlank() && current.isEmpty() && past.isEmpty()) {
         item(key = "no-results") {
           Text(
-            stringResource(R.string.indications_no_match, query.trim()),
+            stringResource(R.string.indications_no_match, activeQuery.trim()),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -343,6 +364,7 @@ fun IndicationDetailScreen(
   onDelete: () -> Unit,
   onOpenMedication: (String) -> Unit,
   onOpenProvider: (String) -> Unit,
+  onOpenIndication: (String) -> Unit,
   onSetMedications: (Set<String>) -> Unit,
   onSetProviders: (Set<String>) -> Unit,
   onHadAgain: () -> Unit,
@@ -352,6 +374,10 @@ fun IndicationDetailScreen(
     LaunchedEffect(indicationId) { onBack() }
     return
   }
+  val context = LocalContext.current
+  val resources = LocalResources.current
+  val snackbarHostState = LocalSnackbarHostState.current
+  val scope = rememberCoroutineScope()
   val linkedMeds = snapshot.medications.filter { indication.id in it.indicationIds && it.deletedAtEpochMillis == null }
   val linkedProviders = snapshot.providers.filter { it.id in indication.providerIds }
   val archived = snapshot.isArchived(indication)
@@ -361,11 +387,18 @@ fun IndicationDetailScreen(
   // Past providers stay listed only if already linked.
   val providerOptions = snapshot.providers
     .filter { !IndicationTimeline.isPast(it, LocalDate.now()) || it.id in indication.providerIds }
-  var editMedications by remember { mutableStateOf(false) }
-  var editProviders by remember { mutableStateOf(false) }
+  var editMedications by rememberSaveable { mutableStateOf(false) }
+  var editProviders by rememberSaveable { mutableStateOf(false) }
   var menuOpen by remember { mutableStateOf(false) }
   var confirmDelete by remember { mutableStateOf(false) }
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+  fun copyValue(label: String, value: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+    val msg = resources.getString(R.string.copied_value, label)
+    scope.launch { snackbarHostState.showSnackbar(msg) }
+  }
 
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -405,6 +438,35 @@ fun IndicationDetailScreen(
         .fillMaxSize()
         .padding(padding),
     ) { extra ->
+      val endLabel = stringResource(
+        if (end != null && !end.date.isAfter(LocalDate.now()) || archived) R.string.field_ended else R.string.field_ends,
+      )
+      val endValue = when {
+        end == null -> stringResource(if (indication.kind == IndicationKind.ACUTE) R.string.indication_ends_with_course else R.string.value_ongoing)
+        end.fromCourse -> stringResource(R.string.indication_end_from_course, UiFormat.date(end.date, withWeekday = false))
+        else -> UiFormat.date(end.date, withWeekday = false)
+      }
+      val icd10Label = stringResource(R.string.field_icd10)
+      val detailRows = buildList<Triple<String, String, (() -> Unit)?>> {
+        indication.icd10?.takeIf { indication.kind.hasIcd10 && it.isNotBlank() }?.let { code ->
+          add(Triple(icd10Label, code, null))
+        }
+        indication.severity?.let { add(Triple(stringResource(R.string.field_severity), stringResource(it.labelRes), null)) }
+        primaries.forEach { primary ->
+          add(Triple(stringResource(R.string.indication_secondary_to), primary.name) { onOpenIndication(primary.id) })
+        }
+        secondaries.forEach { secondary ->
+          add(Triple(stringResource(R.string.indication_has_secondary), secondary.name) { onOpenIndication(secondary.id) })
+        }
+        indication.reaction?.takeIf { it.isNotBlank() }?.let { add(Triple(stringResource(R.string.field_reaction), it, null)) }
+        UiFormat.dateIso(indication.diagnosedDateIso)?.let {
+          add(Triple(stringResource(R.string.field_started), it, null))
+        }
+        if (!indication.kind.isReaction || end != null) {
+          add(Triple(endLabel, endValue, null))
+        }
+        indication.details?.takeIf { it.isNotBlank() }?.let { add(Triple(stringResource(R.string.field_notes), it, null)) }
+      }
       LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp + extra, end = 16.dp + extra, bottom = 32.dp),
@@ -417,35 +479,33 @@ fun IndicationDetailScreen(
           }
         }
       }
-      item(key = "details") {
-        SectionHeader(stringResource(R.string.indication_details))
-        val endLabel = stringResource(
-          if (end != null && !end.date.isAfter(LocalDate.now()) || archived) R.string.field_ended else R.string.field_ends,
-        )
-        val endValue = when {
-          end == null -> stringResource(if (indication.kind == IndicationKind.ACUTE) R.string.indication_ends_with_course else R.string.value_ongoing)
-          end.fromCourse -> stringResource(R.string.indication_end_from_course, UiFormat.date(end.date))
-          else -> UiFormat.date(end.date)
-        }
-        val rows = listOfNotNull(
-          stringResource(R.string.field_type) to indication.typeLabel(LocalResources.current),
-          stringResource(R.string.field_diagnosis) to stringResource(
-            if (indication.suspected) R.string.indication_diagnosis_suspected else R.string.indication_diagnosis_diagnosed,
-          ),
-          indication.icd10?.takeIf { indication.kind.hasIcd10 && it.isNotBlank() }?.let { stringResource(R.string.field_icd10) to it },
-          indication.severity?.let { stringResource(R.string.field_severity) to stringResource(it.labelRes) },
-          primaries.takeIf { it.isNotEmpty() }
-            ?.let { stringResource(R.string.indication_secondary_to) to it.joinToString { p -> p.name } },
-          secondaries.takeIf { it.isNotEmpty() }
-            ?.let { stringResource(R.string.indication_has_secondary) to it.joinToString { s -> s.name } },
-          indication.reaction?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.field_reaction) to it },
-          stringResource(R.string.field_status) to stringResource(indication.kind.statusLabelRes(indication.status)),
-          stringResource(R.string.field_started) to (UiFormat.dateIso(indication.diagnosedDateIso) ?: stringResource(R.string.value_not_set)),
-          (endLabel to endValue).takeIf { !indication.kind.isReaction || end != null },
-          indication.details?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.field_notes) to it },
-        )
-        GroupedColumn {
-          rows.forEachIndexed { i, (label, value) -> GroupItem(index = i, count = rows.size) { InfoRow(label, value) } }
+      if (detailRows.isNotEmpty()) {
+        item(key = "details") {
+          SectionHeader(stringResource(R.string.indication_details))
+          GroupedColumn {
+            detailRows.forEachIndexed { i, (label, value, click) ->
+              GroupItem(index = i, count = detailRows.size, onClick = click) {
+                InfoRow(
+                  label = label,
+                  value = value,
+                  trailingContent = when {
+                    label == icd10Label -> ({
+                      IconButton(onClick = { copyValue(icd10Label, value) }) {
+                        Icon(
+                          Icons.Default.ContentCopy,
+                          contentDescription = stringResource(R.string.action_copy_named, icd10Label),
+                        )
+                      }
+                    })
+                    click != null -> ({
+                      Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    })
+                    else -> null
+                  },
+                )
+              }
+            }
+          }
         }
       }
       if (snapshot.tracksProviders) {
@@ -534,18 +594,19 @@ fun IndicationDetailScreen(
   }
 }
 
-private class LinkOption(val id: String, val title: String, val subtitle: String?)
+internal class LinkOption(val id: String, val title: String, val subtitle: String?)
 
-/** Pick the medications or providers linked to an indication. */
+/** Pick the medications, providers, or indications linked to a record. */
 @Composable
-private fun IndicationLinksDialog(
+internal fun IndicationLinksDialog(
   title: String,
   options: List<LinkOption>,
   initialSelection: Set<String>,
   onConfirm: (Set<String>) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  var selection by remember { mutableStateOf(initialSelection) }
+  var selectionList by rememberSaveable { mutableStateOf(initialSelection.toList()) }
+  val selection = selectionList.toSet()
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
@@ -557,10 +618,13 @@ private fun IndicationLinksDialog(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
               .fillMaxWidth()
+              .heightIn(min = 48.dp)
               .toggleable(
                 value = checked,
                 role = Role.Checkbox,
-                onValueChange = { selection = if (it) selection + option.id else selection - option.id },
+                onValueChange = {
+                  selectionList = if (it) (selection + option.id).toList() else (selection - option.id).toList()
+                },
               )
               .padding(vertical = 4.dp),
           ) {
@@ -697,9 +761,13 @@ fun IndicationEditorScreen(
         )
       },
       singleLine = true,
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Sentences,
+        imeAction = ImeAction.Next,
+      ),
       modifier = Modifier.fillMaxWidth(),
     )
-    Text(stringResource(R.string.field_type), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.field_type), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       IndicationKind.entries.forEach { k ->
         FilterChip(
@@ -725,19 +793,25 @@ fun IndicationEditorScreen(
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (kind.hasIcd10) {
+      val icd10Hint = NumberInput.icd10ValidationHint(icd10)?.resolve(LocalResources.current.texts())
       OutlinedTextField(
         value = icd10,
         onValueChange = { icd10 = NumberInput.filterIcd10(it) },
         label = { Text(stringResource(R.string.field_icd10_optional)) },
         placeholder = { Text(stringResource(R.string.field_icd10_hint)) },
+        isError = icd10Hint != null,
+        supportingText = icd10Hint?.let { msg -> { Text(msg) } },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+        keyboardOptions = KeyboardOptions(
+          capitalization = KeyboardCapitalization.Characters,
+          imeAction = ImeAction.Next,
+        ),
         modifier = Modifier.fillMaxWidth(),
       )
     }
     if (isAllergy) {
       if (kind == IndicationKind.ALLERGY) {
-        Text(stringResource(R.string.indication_allergic_to), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.indication_allergic_to), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         AdaptiveSingleChoiceRow(
           options = AllergenType.entries,
           selected = allergenType,
@@ -750,15 +824,19 @@ fun IndicationEditorScreen(
         onValueChange = { reaction = it },
         label = { Text(stringResource(R.string.field_reaction)) },
         placeholder = { Text(stringResource(R.string.indication_reaction_hint)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth(),
       )
     }
     if (kind.hasSeverity) {
       val scale = Severity.scale
       val onScale = severity in scale
+      val severityLabel = stringResource(R.string.field_severity)
+      val currentSeverityText = severity?.label() ?: stringResource(R.string.value_not_set)
       Text(
-        stringResource(R.string.field_severity) + ": " + (severity?.label() ?: stringResource(R.string.value_not_set)),
+        "$severityLabel: $currentSeverityText",
         style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
       )
       val sliderState = remember {
         SliderState(
@@ -778,8 +856,31 @@ fun IndicationEditorScreen(
           sliderState.value = v
           severity = scale[v.roundToInt().coerceIn(scale.indices)]
         },
-        modifier = Modifier.fillMaxWidth().alpha(if (onScale) 1f else 0.5f),
+        modifier = Modifier
+          .fillMaxWidth()
+          .alpha(if (onScale) 1f else 0.5f)
+          .semantics {
+            contentDescription = severityLabel
+            stateDescription = currentSeverityText
+          },
       )
+      Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clearAndSetSemantics {},
+      ) {
+        Text(
+          Severity.MILD.label(),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          Severity.LIFE_THREATENING.label(),
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilterChip(
           selected = severity == Severity.UNSURE,
@@ -795,7 +896,7 @@ fun IndicationEditorScreen(
         }
       }
     }
-    Text(stringResource(R.string.field_status), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.field_status), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
     val statuses = kind.statuses
     val res = LocalResources.current
     AdaptiveSingleChoiceRow(
@@ -816,7 +917,7 @@ fun IndicationEditorScreen(
       onCheckedChange = { suspected = it },
     )
     if (kind.canBeSecondary && primaryOptions.isNotEmpty()) {
-      Text(stringResource(R.string.indication_secondary_to), style = MaterialTheme.typography.titleSmall)
+      Text(stringResource(R.string.indication_secondary_to), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
       Text(
         stringResource(R.string.indication_secondary_to_help),
         style = MaterialTheme.typography.bodySmall,
@@ -846,6 +947,7 @@ fun IndicationEditorScreen(
       label = stringResource(R.string.indication_end_date),
       valueIso = endDateIso,
       onValueChange = { endDateIso = it },
+      isError = endBeforeStart,
       supportingText = when {
         endBeforeStart -> stringResource(R.string.indication_ends_before_start)
         endDateIso.isNotBlank() -> null
@@ -857,7 +959,7 @@ fun IndicationEditorScreen(
       },
     )
     if (snapshot.tracksProviders && providerOptions.isNotEmpty()) {
-      Text(stringResource(R.string.indication_providers_dialog), style = MaterialTheme.typography.titleSmall)
+      Text(stringResource(R.string.indication_providers_dialog), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -880,6 +982,7 @@ fun IndicationEditorScreen(
       onValueChange = { details = it },
       label = { Text(stringResource(R.string.field_notes)) },
       minLines = 2,
+      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
       modifier = Modifier.fillMaxWidth(),
     )
   }

@@ -30,14 +30,14 @@ This repository is **Regimen**, an Android medication and dose-tracking app buil
   ```
 - **Launch MainActivity**:
   ```bash
-  adb shell am start -n com.exaclast.regimen.debug/com.exaclast.regimen.MainActivity
+  adb shell am start -n com.exaclast.regimen.dev/com.exaclast.regimen.MainActivity
   ```
 - **Clean Restart App on Device**:
   ```bash
-  adb shell am force-stop com.exaclast.regimen.debug && adb shell am start -n com.exaclast.regimen.debug/com.exaclast.regimen.MainActivity
+  adb shell am force-stop com.exaclast.regimen.dev && adb shell am start -n com.exaclast.regimen.dev/com.exaclast.regimen.MainActivity
   ```
 
-> **Application IDs**: debug builds are `com.exaclast.regimen.debug` (labelled "Regimen Debug") and install beside a release build (`com.exaclast.regimen`). Each has its own data.
+> **Application IDs**: dev/debug builds are `com.exaclast.regimen.dev` (labelled "Regimen Dev") and install beside a release build (`com.exaclast.regimen`). Each has its own data.
 
 > **Environment Note**: Java 17 is configured via SDKMAN (`/Users/cbrown/.sdkman/candidates/java/current`). When running in sandboxed agent sessions, elevate sandbox permissions for Gradle and ADB socket access.
 
@@ -61,7 +61,7 @@ This repository is **Regimen**, an Android medication and dose-tracking app buil
 
 ## 3. Architecture & Code Style
 
-- **UI Framework**: Jetpack Compose with **Material 3 Expressive** (`material3` pinned to `1.5.0-rc01` above the BOM, which requires `compileSdk` 37 and AGP ≥ 9.1) and adaptive layout components (`NavigationSuiteScaffold`). `minSdk` is 35 (Android 15), so don't add version checks for older APIs.
+- **UI Framework**: Jetpack Compose with **Material 3 Expressive** (`material3` pinned to `1.5.0` above the BOM, which requires `compileSdk` 37 and AGP ≥ 9.1) and adaptive layout components (`NavigationSuiteScaffold`). `minSdk` is 35 (Android 15), so don't add version checks for older APIs.
   - Theme: `MaterialExpressiveTheme` with `MotionScheme.expressive()`.
   - Screens are `Scaffold`s with a top app bar (`LargeFlexibleTopAppBar` on Today, `MediumFlexibleTopAppBar` on detail screens). Editors are full-screen `EditorScaffold` pages, not dialogs; keep `AlertDialog` for short confirmations and pickers only. The four bottom tabs are Today, Medications, Supplements, and Care (combining Indications and Providers under a segmented switcher when both are tracked), and pass `contentWindowInsets = tabContentInsets()` to their `Scaffold`: with the bottom navigation bar showing it already sits above the system navigation bar, so padding for it again leaves an empty band (consuming the inset from the shell did not work). The suite's phone bar type is `ShortNavigationBarCompact`, not `NavigationBar`.
   - Shared building blocks live in `ui/components/` (grouped lists, `SwitchRow`, `DatePickerField`, `TimePickerField`, `UiFormat`). Format dates/times through `UiFormat` / `TimeOfDayBucket.formatClockTime` so the device 12/24-hour setting is honored.
@@ -97,7 +97,7 @@ This repository is **Regimen**, an Android medication and dose-tracking app buil
   - `DoseNotificationManager.refresh(context, snapshot)` is the single entry point after any data, settings, clock, or permission change. It re-arms alarms (including running snoozes, which reboots clear) and reconciles the shade, and it is silent. Only receivers alert, once per event. Don't add separate schedule/sync calls. Creating `RegimenRepository` doesn't refresh: a receiver must refresh first with the window it's about to alert for, or the alert would be pre-empted by a silent post.
   - Per window, at most three alarm slots: START (next opening with doses due, looking ahead past empty days), END (only while the current window is open with unlogged doses), and NUDGE (repeat reminders on a fixed grid from window start). Snoozes get a per-dose alarm. Alarms carry the dose's date; never infer it from the clock.
   - **One notification per window occurrence**, tagged `window:<bucketId>:<dateIso>`: title "Morning dose" / "Morning medications", body lists drugs and doses, actions Take / Skip (single) or Take all (several), applying to exactly the listed doses. Discreet mode hides the body on the lock screen via a public version.
-  - Pacing applies everywhere a dose can be logged. A notification or the alarm screen shows the limit (`PacingEvaluation.warningText`), and Take leaves out doses over it; logging one anyway happens in the app, which explains the limit first.
+  - Pacing applies everywhere a dose can be logged. Notifications and the alarm screen show the limit (`PacingEvaluation.warningText`), and single-tap Take leaves out doses over it; `"Take anyway…"` / `"Take all anyway…"` keeps the override available via a confirmation dialog on the alarm screen and in-app (notifications open confirmation instead of taking on one tap).
   - Swiping a reminder away = snooze (delete intent). Repeat reminders re-alert ones not acted on. There is no Snooze button on notifications (it exists on the alarm screen and in-app).
   - Receivers never call `startActivity`. The end-of-window alarm screen opens via the notification's full-screen intent (`DoseAlarmActivity.ACTION_RING` rings; `ACTION_SHOW` from a tap is silent). While ringing, the alarm screen provides an on-screen Silence button and a `SnoozeSplitButton` (default snooze plus 2×/3×/4× multiples).
 - **Backup & Sync** (`sync/`, `data/BackupManager.kt`, `data/BackupKeyStore.kt`):

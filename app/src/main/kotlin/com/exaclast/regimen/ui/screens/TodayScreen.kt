@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -88,9 +88,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -99,8 +99,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -424,18 +427,10 @@ fun TodayScreen(
           IconButton(onClick = onNextDay) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.today_next_day))
           }
-          // "Go to today" keeps its slot even when hidden, so showing it never shifts the day
-          // arrows under the user's finger. Hidden = transparent, disabled, and out of a11y.
-          val showGoToToday = !uiState.isToday
-          val goToTodayAlpha by animateFloatAsState(if (showGoToToday) 1f else 0f, label = "goToTodayAlpha")
-          IconButton(
-            onClick = onGoToToday,
-            enabled = showGoToToday,
-            modifier = Modifier
-              .graphicsLayer { alpha = goToTodayAlpha }
-              .then(if (showGoToToday) Modifier else Modifier.clearAndSetSemantics {}),
-          ) {
-            Icon(Icons.Default.Today, contentDescription = stringResource(R.string.today_go_to_today))
+          if (!uiState.isToday) {
+            IconButton(onClick = onGoToToday) {
+              Icon(Icons.Default.Today, contentDescription = stringResource(R.string.today_go_to_today))
+            }
           }
           IconButton(onClick = onOpenSummary) { Icon(Icons.Default.Description, contentDescription = stringResource(R.string.summary_title)) }
           IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title)) }
@@ -445,11 +440,12 @@ fun TodayScreen(
     },
     floatingActionButton = {
       if (!uiState.isFuture && uiState.snapshot.medications.isNotEmpty()) {
+        val addLabel = stringResource(R.string.today_log_extra_dose)
         ExtendedFloatingActionButton(
           onClick = { pickingExtraDose = true },
           expanded = fabExpanded,
-          icon = { Icon(Icons.Default.Add, contentDescription = null) },
-          text = { Text(stringResource(R.string.today_log_extra_dose)) },
+          icon = { Icon(Icons.Default.Add, contentDescription = if (fabExpanded) null else addLabel) },
+          text = { Text(addLabel) },
         )
       }
     },
@@ -531,6 +527,8 @@ fun TodayScreen(
         item(key = "empty") {
           EmptyDayCard(
             hasAnyMedications = uiState.snapshot.medications.isNotEmpty(),
+            hasAnySchedules = uiState.snapshot.schedules.any { it.enabled },
+            isToday = uiState.isToday,
             onAddMedication = onAddMedication,
             onLoadDemoData = onLoadDemoData,
             onRestoreBackup = onRestoreBackup,
@@ -740,19 +738,51 @@ fun TodayScreen(
   }
 
   takeAllPrompt?.let { pending ->
-    val limited = pending.filter { !it.pacing.canTakeNow }.joinToString { it.medication.primaryName }
+    val ready = pending.filter { it.pacing.canTakeNow }
+    val limitedItems = pending.filter { !it.pacing.canTakeNow }
+    val limited = limitedItems.joinToString { it.medication.primaryName }
     AlertDialog(
       onDismissRequest = { takeAllPromptKeys = null },
       icon = { Icon(Icons.Default.Warning, contentDescription = null) },
       title = { Text(pluralStringResource(R.plurals.today_take_all_anyway_title, pending.size, pending.size)) },
-      text = { Text(stringResource(R.string.today_pacing_limits_apply, limited)) },
-      confirmButton = {
-        Button(onClick = {
-          takeAllPromptKeys = null
-          onTakeAll(pending)
-        }) { Text(stringResource(R.string.today_take_all)) }
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(stringResource(R.string.today_pacing_limits_apply, limited))
+          limitedItems.forEach { item ->
+            item.pacing.warning()?.let { warning ->
+              Text(
+                text = stringResource(R.string.notif_limit_line, item.medication.primaryName, warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
       },
-      dismissButton = { TextButton(onClick = { takeAllPromptKeys = null }) { Text(stringResource(R.string.action_cancel)) } },
+      confirmButton = {
+        if (ready.isNotEmpty()) {
+          Button(onClick = {
+            takeAllPromptKeys = null
+            onTakeAll(ready)
+          }) { Text(pluralStringResource(R.plurals.today_take_ready, ready.size, ready.size)) }
+        } else {
+          Button(onClick = {
+            takeAllPromptKeys = null
+            onTakeAll(pending)
+          }) { Text(stringResource(R.string.today_take_all)) }
+        }
+      },
+      dismissButton = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TextButton(onClick = { takeAllPromptKeys = null }) { Text(stringResource(R.string.action_cancel)) }
+          if (ready.isNotEmpty()) {
+            TextButton(onClick = {
+              takeAllPromptKeys = null
+              onTakeAll(pending)
+            }) { Text(stringResource(R.string.today_take_all)) }
+          }
+        }
+      },
     )
   }
 }
@@ -777,6 +807,7 @@ private fun SkipReasonDialog(
           label = { Text(stringResource(R.string.field_skip_reason_optional)) },
           placeholder = { Text(stringResource(R.string.skip_reason_hint)) },
           maxLines = 3,
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           modifier = Modifier.fillMaxWidth(),
         )
       }
@@ -976,15 +1007,20 @@ private fun WindowSection(
   val bucket = group.bucket
   val res = LocalResources.current
   var expanded by rememberSaveable(bucket.id, dateIso) { mutableStateOf(false) }
+  val pending = group.items.filter { !it.isCompleted }
+  val allSnoozed = phase == WindowPhase.MISSED &&
+    pending.isNotEmpty() &&
+    pending.all { DoseTimeline.activeSnoozeUntil(it, nowMillis) != null }
   val colors = MaterialTheme.colorScheme
   val (container, onContainer) = when {
     isFutureDate -> colors.surfaceContainerLow to colors.onSurface
     phase == WindowPhase.NOW -> colors.primaryContainer to colors.onPrimaryContainer
+    allSnoozed -> colors.secondaryContainer to colors.onSecondaryContainer
     phase == WindowPhase.MISSED -> colors.errorContainer to colors.onErrorContainer
     else -> colors.surfaceContainerLow to colors.onSurface
   }
-  val pending = group.items.filter { !it.isCompleted }
   val showItems = phase != WindowPhase.DONE || expanded
+  val doneToggleLabel = stringResource(if (expanded) R.string.today_hide_doses else R.string.today_show_doses)
 
   Surface(
     color = container,
@@ -995,7 +1031,16 @@ private fun WindowSection(
       .animateContentSize(),
   ) {
     Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = if (phase == WindowPhase.DONE) {
+          Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = doneToggleLabel) { expanded = !expanded }
+        } else {
+          Modifier.fillMaxWidth()
+        },
+      ) {
         Column(modifier = Modifier.weight(1f)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1008,10 +1053,12 @@ private fun WindowSection(
               fontWeight = FontWeight.SemiBold,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f, fill = false),
+              modifier = Modifier
+                .weight(1f, fill = false)
+                .semantics { heading() },
             )
             Spacer(Modifier.width(8.dp))
-            PhaseLabel(phase = phase, isFutureDate = isFutureDate)
+            PhaseLabel(phase = phase, isFutureDate = isFutureDate, allSnoozed = allSnoozed)
           }
           Text(
             text = listOfNotNull(occurrenceLabel, windowTimeLabel(res, bucket)).joinToString(" · "),
@@ -1021,12 +1068,11 @@ private fun WindowSection(
         }
         ReminderStatusButton(bucket = bucket, settings = settings, onClick = onOpenWindow)
         if (phase == WindowPhase.DONE) {
-          IconButton(onClick = { expanded = !expanded }) {
-            Icon(
-              if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-              contentDescription = stringResource(if (expanded) R.string.today_hide_doses else R.string.today_show_doses),
-            )
-          }
+          Icon(
+            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = doneToggleLabel,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          )
         }
       }
 
@@ -1034,7 +1080,10 @@ private fun WindowSection(
         Text(
           text = doneSummary(res, group),
           style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.padding(top = 4.dp, end = 12.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = doneToggleLabel) { expanded = true }
+            .padding(top = 4.dp, end = 12.dp),
         )
       }
 
@@ -1092,11 +1141,12 @@ private fun doneSummary(res: Resources, group: BucketDoseGroup): String {
 }
 
 @Composable
-private fun PhaseLabel(phase: WindowPhase, isFutureDate: Boolean) {
+private fun PhaseLabel(phase: WindowPhase, isFutureDate: Boolean, allSnoozed: Boolean = false) {
   val text = when {
     isFutureDate -> stringResource(R.string.phase_scheduled)
     phase == WindowPhase.NOW -> stringResource(R.string.phase_now)
     phase == WindowPhase.UPCOMING -> stringResource(R.string.phase_upcoming)
+    allSnoozed -> stringResource(R.string.enum_dose_snoozed)
     phase == WindowPhase.MISSED -> stringResource(R.string.phase_missed)
     else -> stringResource(R.string.phase_done)
   }
@@ -1104,6 +1154,7 @@ private fun PhaseLabel(phase: WindowPhase, isFutureDate: Boolean) {
   val (bg, fg) = when {
     isFutureDate -> colors.surfaceContainerHighest to colors.onSurfaceVariant
     phase == WindowPhase.NOW -> colors.primary to colors.onPrimary
+    allSnoozed -> colors.secondary to colors.onSecondary
     phase == WindowPhase.MISSED -> colors.error to colors.onError
     phase == WindowPhase.DONE -> colors.secondaryContainer to colors.onSecondaryContainer
     else -> colors.surfaceContainerHighest to colors.onSurfaceVariant
@@ -1369,7 +1420,8 @@ private fun DoseCard(
           Spacer(Modifier.height(4.dp))
           val snoozeLabel = stringResource(R.string.action_snooze)
           val skipLabel = stringResource(R.string.action_skip)
-          if (isLargeFontScale()) {
+          val stackButtons = isLargeFontScale() || (canSnooze && LocalDensity.current.fontScale >= 1.15f)
+          if (stackButtons) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
               if (!item.pacing.canTakeNow || phase == WindowPhase.UPCOMING) {
                 OutlinedButton(onClick = onTake, modifier = Modifier.fillMaxWidth()) { Text(takeLabel, textAlign = TextAlign.Center) }
@@ -1558,8 +1610,20 @@ private fun DayLogList(
               overflow = TextOverflow.Ellipsis,
             )
           },
+          trailingContent = if (med != null) {
+            { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+          } else {
+            null
+          },
           colors = groupListItemColors(),
-        ) { Text("$name · ${formatNum(log.amountTaken)} ${log.amountUnit.symbol}") }
+        ) {
+          val headline = if (log.status == DoseStatus.SKIPPED) {
+            "$name · ${log.status.label()}"
+          } else {
+            "$name · ${formatNum(log.amountTaken)} ${log.amountUnit.symbol}"
+          }
+          Text(headline)
+        }
       }
     }
   }
@@ -1598,6 +1662,8 @@ private fun NoticeCard(
 @Composable
 private fun EmptyDayCard(
   hasAnyMedications: Boolean,
+  hasAnySchedules: Boolean,
+  isToday: Boolean,
   onAddMedication: () -> Unit,
   onLoadDemoData: (() -> Unit)?,
   onRestoreBackup: ((Uri) -> Unit)?,
@@ -1607,6 +1673,7 @@ private fun EmptyDayCard(
     if (uri != null) onRestoreBackup?.invoke(uri)
   }
   val isFirstRun = !hasAnyMedications
+  val isRestDay = hasAnyMedications && hasAnySchedules
 
   Surface(
     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1623,23 +1690,31 @@ private fun EmptyDayCard(
       )
       Spacer(Modifier.height(4.dp))
       Text(
-        text = stringResource(if (hasAnyMedications) R.string.today_empty_with_meds else R.string.today_empty_first_run),
+        text = stringResource(
+          when {
+            isFirstRun -> R.string.today_empty_first_run
+            isRestDay -> if (isToday) R.string.today_rest_day_today else R.string.today_rest_day_other
+            else -> R.string.today_empty_with_meds
+          },
+        ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
       )
-      Spacer(Modifier.height(16.dp))
-      // Wraps onto a second line on narrow screens instead of squeezing the buttons.
-      FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Button(onClick = onAddMedication) { Text(stringResource(R.string.medications_add)) }
-        if (isFirstRun && onRestoreBackup != null) {
-          OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.backup_restore_title)) }
-        }
-        if (isFirstRun && onLoadDemoData != null) {
-          OutlinedButton(onClick = { confirmDemo = true }) { Text(stringResource(R.string.demo_load)) }
+      if (!isRestDay) {
+        Spacer(Modifier.height(16.dp))
+        // Wraps onto a second line on narrow screens instead of squeezing the buttons.
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Button(onClick = onAddMedication) { Text(stringResource(R.string.medications_add)) }
+          if (isFirstRun && onRestoreBackup != null) {
+            OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.backup_restore_title)) }
+          }
+          if (isFirstRun && onLoadDemoData != null) {
+            OutlinedButton(onClick = { confirmDemo = true }) { Text(stringResource(R.string.demo_load)) }
+          }
         }
       }
     }
@@ -1689,6 +1764,7 @@ fun SiteSelectionDialog(
           Row(
             modifier = Modifier
               .fillMaxWidth()
+              .heightIn(min = 48.dp)
               .selectable(selected = selected == site, role = Role.RadioButton, onClick = { selected = site })
               .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

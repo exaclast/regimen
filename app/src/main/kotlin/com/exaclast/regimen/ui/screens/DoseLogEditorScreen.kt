@@ -123,6 +123,7 @@ fun DoseLogEditorScreen(
         valueIso = dateIso,
         onValueChange = { dateIso = it },
         allowClear = false,
+        isError = inFuture,
       )
       TimePickerField(
         label = stringResource(R.string.dose_log_time_taken),

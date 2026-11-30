@@ -102,6 +102,7 @@ object IndicationTimeline {
     name = previous.name,
     details = previous.details,
     kind = previous.kind,
+    icd10 = previous.icd10,
     allergenType = previous.allergenType,
     severity = previous.severity,
     reaction = previous.reaction,

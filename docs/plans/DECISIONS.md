@@ -9,8 +9,6 @@ When a decision is made, add it here with the date. When one is reversed, say so
 
 | ID | Question | Recommendation |
 |----|----------|----------------|
-| D-2 | **Calendar days or rolling 24 hours for daily limits?** (B8) Calendar days chosen without asking; rolling would flag a once-daily dose taken a little earlier than yesterday | Keep calendar days |
-| D-4 | **Is losing one-tap Take acceptable when a minimum interval blocks it?** (B7) Augmentin taken at 9:59 has no Take on its 17:00 reminder until 19:59. Also B2's single target window and B9's "Log Evening dose early", chosen without asking | Keep them; revisit if they annoy you in daily use |
 | D-5 | **Should a History tab replace Providers and Indications in the bottom bar?** Proposed 2026-11-03, before those became optional tabs | Keep four tabs; reach history from the medication page and the calendar |
 | D-7 | **Where does list/detail start, and which tabs get it?** At 852 dp (foldable inner) two panes are tight and one column already looks good | Start around 1,000 dp; all three tabs for consistency |
 | D-8 | **Today in wide windows: a grid or a capped column?** | Try the grid (T-070) after the width cap (T-066) |
@@ -50,7 +48,8 @@ When a decision is made, add it here with the date. When one is reversed, say so
 
 ### Dosing
 
-- **Daily limits count the calendar day a dose was taken,** with exceptions in `AGENTS.md`. (Open for review: D-2.)
+- **Daily limits count the calendar day a dose was taken (D-2, confirmed 2026-11-30),** with exceptions in `AGENTS.md`: rolling 24 hours would falsely block a once-daily dose taken at a slightly earlier time the next day.
+- **Pacing limits disable single-tap Take, while keeping "Take anyway…" with confirmation (D-4, 2026-11-30).** Everywhere a dose can be logged (`TodayScreen`, `MedicationDetailScreen`, `DoseAlarmActivity`), a dose over a minimum interval or daily limit shows `"Take anyway…"` / `"Take all anyway…"` and opens an explanation/confirmation dialog instead of logging on one tap; notifications replace single-tap Take with `"Take anyway…"` (or `"Take N ready"` + `"Open"` when mixed) to open confirmation.
 - **Windows always sort by start time** (2026-11-03). Manual reordering was removed.
 - **A dose logged at another time is paced at that time,** counting only earlier doses toward the interval, and all of that
   day toward daily limits (2026-11-09).
@@ -101,7 +100,7 @@ When a decision is made, add it here with the date. When one is reversed, say so
 ### Project
 
 - **Plans are in git, except `archive/`** (D-1, 2026-11-10). `AGENTS.md` points to the backlog, decisions and designs.
-- **Debug builds use the application id `com.exaclast.regimen.debug`** and are labelled "Regimen Debug" (D-6, 2026-11-10),
+- **Debug/dev builds use the application id `com.exaclast.regimen.dev`** and are labelled "Regimen Dev" (D-6, 2026-11-10; renamed from `.debug` / `"Regimen Debug"` on 2026-11-30),
   so they install beside a release. Each has its own data.
 
 ### Permissions and Play Policy
@@ -110,6 +109,6 @@ When a decision is made, add it here with the date. When one is reversed, say so
 
 ### UI and tooling
 
-- **Material 3 is pinned to `1.5.0-rc01`** for Expressive APIs (`1.5.0` stable is not yet released), which requires `compileSdk` 37. `targetSdk` is now 37.
+- **Material 3 is pinned to `1.5.0`** (upgraded from `1.5.0-rc01` on 2026-11-30) above the Compose BOM for Expressive APIs, which requires `compileSdk` 37. `targetSdk` is now 37.
 - **`minSdk` is 35.**
 - **Commit directly to `main`** until there's a stable build. Commit and push only when asked.

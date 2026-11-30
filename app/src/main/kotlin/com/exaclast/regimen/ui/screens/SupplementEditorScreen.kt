@@ -31,9 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
 import com.exaclast.regimen.R
 import com.exaclast.regimen.model.DoseUnit
 import com.exaclast.regimen.model.Indication
@@ -152,7 +156,10 @@ fun SupplementEditorScreen(
   val maxDailyDosesCheck = checkOptionalPositiveDecimal(maxDailyDosesText)
   val maxDailyAmountCheck = checkOptionalPositiveDecimal(maxDailyAmountText)
 
+  var nameTouched by rememberSaveable { mutableStateOf(initialSupplement != null) }
+
   val invalidFieldLabels = buildList {
+    if (name.isBlank()) add(stringResource(R.string.editor_supplement_name_short))
     if (!doseCheck.isValid) add(stringResource(R.string.editor_default_dose))
     if (form.hasSites && siteMode != SiteMode.OFF && sites.isEmpty()) add(stringResource(R.string.med_sites))
     if (!minIntervalCheck.isValid) add(stringResource(R.string.editor_min_interval))
@@ -274,10 +281,21 @@ fun SupplementEditorScreen(
 
     OutlinedTextField(
       value = name,
-      onValueChange = { name = it },
+      onValueChange = {
+        name = it
+        nameTouched = true
+      },
       label = { Text(stringResource(R.string.editor_supplement_name)) },
       placeholder = { Text(stringResource(R.string.editor_supplement_name_hint)) },
+      isError = nameTouched && name.isBlank(),
+      supportingText = if (nameTouched && name.isBlank()) {
+        { Text(stringResource(R.string.check_required)) }
+      } else null,
       singleLine = true,
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        imeAction = ImeAction.Next,
+      ),
       modifier = Modifier.fillMaxWidth(),
     )
 
@@ -290,6 +308,7 @@ fun SupplementEditorScreen(
           label = { Text(stringResource(R.string.editor_strength_short)) },
           placeholder = { Text(stringResource(R.string.editor_strength_optional_hint)) },
           singleLine = true,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
           modifier = fieldModifier,
         )
       },
@@ -388,6 +407,14 @@ fun SupplementEditorScreen(
         }
         if (index < ingredients.lastIndex) HorizontalDivider()
       }
+      fun addIngredient() {
+        val trimmed = newIngredientName.trim()
+        if (trimmed.isNotEmpty()) {
+          ingredients.add(KeyIngredient(trimmed, newIngredientAmount.trim().takeIf { it.isNotEmpty() }))
+          newIngredientName = ""
+          newIngredientAmount = ""
+        }
+      }
       AdaptiveFieldPair(
         firstWeight = 0.55f,
         first = { m ->
@@ -397,6 +424,10 @@ fun SupplementEditorScreen(
             label = { Text(stringResource(R.string.editor_ingredient_name)) },
             placeholder = { Text(stringResource(R.string.editor_ingredient_name_hint)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+              capitalization = KeyboardCapitalization.Words,
+              imeAction = ImeAction.Next,
+            ),
             modifier = m,
           )
         },
@@ -407,19 +438,14 @@ fun SupplementEditorScreen(
             label = { Text(stringResource(R.string.editor_ingredient_amount_short)) },
             placeholder = { Text(stringResource(R.string.editor_ingredient_amount_hint)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { addIngredient() }),
             modifier = m,
           )
         },
       )
       OutlinedButton(
-        onClick = {
-          val trimmed = newIngredientName.trim()
-          if (trimmed.isNotEmpty()) {
-            ingredients.add(KeyIngredient(trimmed, newIngredientAmount.trim().takeIf { it.isNotEmpty() }))
-            newIngredientName = ""
-            newIngredientAmount = ""
-          }
-        },
+        onClick = ::addIngredient,
         enabled = newIngredientName.isNotBlank(),
         modifier = Modifier.fillMaxWidth(),
       ) {
@@ -487,6 +513,10 @@ fun SupplementEditorScreen(
         onValueChange = { manufacturer = it },
         label = { Text(stringResource(R.string.editor_brand_manufacturer)) },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(
+          capitalization = KeyboardCapitalization.Words,
+          imeAction = ImeAction.Next,
+        ),
         modifier = Modifier.fillMaxWidth(),
       )
 
@@ -518,6 +548,10 @@ fun SupplementEditorScreen(
         label = { Text(stringResource(R.string.editor_indication_notes)) },
         placeholder = { Text(stringResource(R.string.editor_indication_notes_hint)) },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(
+          capitalization = KeyboardCapitalization.Sentences,
+          imeAction = ImeAction.Next,
+        ),
         modifier = Modifier.fillMaxWidth(),
       )
 
@@ -525,6 +559,7 @@ fun SupplementEditorScreen(
         value = notes,
         onValueChange = { notes = it },
         label = { Text(stringResource(R.string.editor_instructions)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth(),
       )
     }

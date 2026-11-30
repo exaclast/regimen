@@ -315,6 +315,20 @@ class RegimenRepository private constructor(context: Context) {
     reloadSnapshot()
   }
 
+  /** Sets which medications/supplements are prescribed or recommended by [providerId]. */
+  @Synchronized
+  fun setProviderMedications(providerId: String, medicationIds: Set<String>) {
+    val now = System.currentTimeMillis()
+    _snapshot.value.medications.forEach { med ->
+      val linked = med.prescriberId == providerId
+      val shouldLink = med.id in medicationIds
+      if (linked != shouldLink) {
+        db.upsertMedication(med.withPrescriberId(if (shouldLink) providerId else null, now))
+      }
+    }
+    reloadSnapshot()
+  }
+
   /** Sets which medications treat [indicationId] (edited from the indication's page). */
   @Synchronized
   fun setIndicationMedications(indicationId: String, medicationIds: Set<String>) {

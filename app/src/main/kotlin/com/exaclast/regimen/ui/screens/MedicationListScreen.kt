@@ -53,6 +53,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -133,6 +135,13 @@ fun MedicationListScreen(
       }
   }
 
+  LaunchedEffect(kindItems.isEmpty()) {
+    if (kindItems.isEmpty() && (searching || query.isNotEmpty())) {
+      searching = false
+      query = ""
+    }
+  }
+
   Scaffold(
     contentWindowInsets = tabContentInsets(),
     topBar = {
@@ -146,14 +155,16 @@ fun MedicationListScreen(
           if (!active) query = ""
         },
         searchPlaceholder = stringResource(if (isSupplements) R.string.supplements_search else R.string.medications_search),
+        showSearch = kindItems.isNotEmpty(),
       )
     },
     floatingActionButton = {
+      val addLabel = stringResource(if (isSupplements) R.string.supplements_add else R.string.medications_add)
       ExtendedFloatingActionButton(
         onClick = onAddMedication,
         expanded = fabExpanded,
-        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-        text = { Text(stringResource(if (isSupplements) R.string.supplements_add else R.string.medications_add)) },
+        icon = { Icon(Icons.Default.Add, contentDescription = if (fabExpanded) null else addLabel) },
+        text = { Text(addLabel) },
       )
     },
     snackbarHost = { AppSnackbarHost() },
@@ -208,7 +219,9 @@ fun MedicationListScreen(
         item(key = "finished-header") {
           SectionHeader(
             title = stringResource(R.string.medications_finished, grouped.finished.size),
-            action = { TextButton(onClick = { showFinished = !showFinished }) { Text(stringResource(if (expanded) R.string.action_hide else R.string.action_show)) } },
+            action = if (query.isBlank()) {
+              { TextButton(onClick = { showFinished = !showFinished }) { Text(stringResource(if (showFinished) R.string.action_hide else R.string.action_show)) } }
+            } else null,
           )
         }
         if (expanded) {
@@ -286,8 +299,11 @@ fun SearchableTopBar(
   onQueryChange: (String) -> Unit,
   onSearchingChange: (Boolean) -> Unit,
   searchPlaceholder: String,
+  showSearch: Boolean = true,
 ) {
   val focusRequester = remember { FocusRequester() }
+  val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
   TopAppBar(
     title = {
       if (searching) {
@@ -297,7 +313,12 @@ fun SearchableTopBar(
           placeholder = { Text(searchPlaceholder, maxLines = 1) },
           singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = {}),
+          keyboardActions = KeyboardActions(
+            onSearch = {
+              keyboardController?.hide()
+              focusManager.clearFocus()
+            },
+          ),
           colors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
@@ -323,7 +344,7 @@ fun SearchableTopBar(
         if (query.isNotEmpty()) {
           IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear)) }
         }
-      } else {
+      } else if (showSearch) {
         IconButton(onClick = { onSearchingChange(true) }) { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_open)) }
       }
     },

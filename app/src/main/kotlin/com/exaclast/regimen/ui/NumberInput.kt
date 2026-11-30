@@ -41,6 +41,22 @@ object NumberInput {
     }
   }
 
+  private val ICD10_PATTERN = Regex("""^[A-Z][0-9][0-9A-Z](\.[0-9A-Z]{1,4})?$""")
+
+  /** Returns a validation hint if [raw] is non-empty and not a 10-digit NPI, or null when valid/blank. */
+  fun npiValidationHint(raw: String): Message? {
+    val t = raw.trim()
+    if (t.isEmpty()) return null
+    return if (t.length == 10 && t.all { it in '0'..'9' }) null else Message(R.string.check_npi_length, t.length)
+  }
+
+  /** Returns a validation hint if [raw] is non-empty and doesn't match ICD-10-CM format, or null when valid/blank. */
+  fun icd10ValidationHint(raw: String): Message? {
+    val t = raw.trim().trimEnd('.').uppercase(Locale.US)
+    if (t.isEmpty()) return null
+    return if (ICD10_PATTERN.matches(t)) null else Message(R.string.check_icd10_format)
+  }
+
   private val UNICODE_FRACTIONS = mapOf(
     '½' to 0.5,
     '¼' to 0.25,

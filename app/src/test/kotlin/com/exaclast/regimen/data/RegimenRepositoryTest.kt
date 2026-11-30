@@ -17,6 +17,7 @@ import com.exaclast.regimen.model.MedicationAdjustment
 import com.exaclast.regimen.model.MedicationForm
 import com.exaclast.regimen.model.MedicationSchedule
 import com.exaclast.regimen.model.PrimaryClaim
+import com.exaclast.regimen.model.Provider
 import com.exaclast.regimen.model.RegimenBackupBundle
 import com.exaclast.regimen.model.ScheduleDose
 import com.exaclast.regimen.model.ScheduleFrequencyType
@@ -368,5 +369,26 @@ class RegimenRepositoryTest {
     assertEquals(ItemSource.OTC, reloaded.source)
     assertEquals(2, reloaded.ingredients.size)
     assertEquals("Caffeine — 175 mg", reloaded.ingredients[0].formatted())
+  }
+
+  @Test
+  fun setProviderMedications_assignsAndClearsOnlyTargetedProvider() {
+    val p1 = Provider(id = "prov_1", name = "Dr. One")
+    val p2 = Provider(id = "prov_2", name = "Dr. Two")
+    repo.saveProvider(p1)
+    repo.saveProvider(p2)
+    val med1 = Medication(id = "med_1", formulaName = "Metformin", strength = "500 mg", prescriberId = p1.id)
+    val med2 = Medication(id = "med_2", formulaName = "Lisinopril", strength = "10 mg", prescriberId = p2.id)
+    val supp = Supplement(id = "supp_1", name = "Vitamin D3", prescriberId = null)
+    repo.saveMedication(med1)
+    repo.saveMedication(med2)
+    repo.saveMedication(supp)
+
+    repo.setProviderMedications(p1.id, setOf(supp.id))
+
+    val snap = repo.snapshot.value
+    assertNull(snap.medication(med1.id)?.prescriberId)
+    assertEquals(p2.id, snap.medication(med2.id)?.prescriberId)
+    assertEquals(p1.id, snap.medication(supp.id)?.prescriberId)
   }
 }

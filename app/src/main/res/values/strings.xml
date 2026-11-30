@@ -136,7 +136,6 @@
     <string name="field_status">Status</string>
     <string name="field_severity">Severity</string>
     <string name="field_reaction">Reaction</string>
-    <string name="field_diagnosis">Diagnosis</string>
     <string name="field_icd10">ICD-10</string>
     <string name="field_icd10_optional">ICD-10 code (optional)</string>
     <string name="field_icd10_hint">e.g. E11.9</string>
@@ -203,8 +202,6 @@
     <string name="indication_details">Details</string>
     <string name="indication_ends_with_course">When its medication course ends</string>
     <string name="indication_end_from_course">%1$s (end of medication course)</string>
-    <string name="indication_diagnosis_suspected">Suspected, not formally diagnosed</string>
-    <string name="indication_diagnosis_diagnosed">Diagnosed</string>
     <string name="indication_no_providers">No providers linked</string>
     <string name="indication_medications">Medications for this indication</string>
     <string name="indication_providers_dialog">Providers helping manage it</string>
@@ -245,7 +242,10 @@
     <string name="action_change">Change</string>
     <string name="action_continue">Continue</string>
     <string name="action_copy">Copy</string>
+    <string name="action_copy_named">Copy %1$s</string>
     <string name="action_copied">Copied</string>
+    <string name="copied_value">%1$s copied</string>
+    <string name="provider_copied_fallback">No app available; %1$s copied</string>
     <string name="action_replace">Replace</string>
     <string name="error_generic">Something went wrong</string>
     <string name="backup_passphrase_title">Backup passphrase</string>
@@ -356,6 +356,10 @@
     <string name="today_pacing_limits_apply">Pacing limits apply to %1$s.</string>
     <string name="today_take_all">Take all</string>
     <string name="today_take_all_n">Take all %1$d</string>
+    <plurals name="today_take_ready">
+        <item quantity="one">Take %1$d ready</item>
+        <item quantity="other">Take %1$d ready</item>
+    </plurals>
     <string name="today_hide_doses">Hide doses</string>
     <string name="today_show_doses">Show doses</string>
     <string name="today_window_overnight">%1$s (overnight)</string>
@@ -370,6 +374,8 @@
     <string name="today_done_last_at">last at %1$s</string>
     <string name="today_no_medications">No medications yet</string>
     <string name="today_empty_with_meds">Add a medication and give it a schedule to see doses here.</string>
+    <string name="today_rest_day_today">You have no doses scheduled for today.</string>
+    <string name="today_rest_day_other">No doses are scheduled for this day.</string>
     <string name="today_empty_first_run">Add your medications and schedules to start tracking doses, restore a backup, or load demo data to explore.</string>
     <string name="demo_load">Load demo data</string>
     <string name="demo_load_title">Load demo data?</string>
@@ -378,6 +384,7 @@
     <string name="pacing_daily_limit">You\'ve reached the daily limit (%1$d of %2$s).</string>
     <string name="pacing_daily_amount_limit">You\'ve reached the daily amount limit for %1$s.</string>
     <string name="pacing_from_settings">These limits come from this medication\'s settings.</string>
+    <string name="pacing_from_supplement_settings">These limits come from this supplement\'s settings.</string>
     <string name="phase_scheduled">Scheduled</string>
     <string name="phase_now">Now</string>
     <string name="phase_upcoming">Upcoming</string>
@@ -452,6 +459,7 @@
     <string name="med_plan">Plan</string>
     <string name="med_no_changes">No changes</string>
     <string name="med_no_changes_help">Dose steps, tapers and new equipment, by date. Editing a dose after logging asks whether it\'s a change.</string>
+    <string name="supp_no_changes_help">Dose steps and strength changes, by date. Editing a dose after logging asks whether it\'s a change.</string>
     <string name="med_planned">Planned</string>
     <string name="med_injection">Injection</string>
     <string name="med_route">Route</string>
@@ -482,7 +490,6 @@
     <string name="med_indication_notes">Indication notes</string>
     <string name="med_prescriber">Prescriber</string>
     <string name="med_name_pcp">%1$s (PCP)</string>
-    <string name="med_prescribed">Prescribed</string>
     <string name="med_ndc">NDC</string>
     <string name="med_manufacturer">Manufacturer</string>
     <string name="med_recent_doses">Recent doses</string>
@@ -509,6 +516,7 @@
     <string name="value_off">Off</string>
     <string name="settings_category_reminders">Reminders and dose windows</string>
     <string name="settings_category_reminders_desc">Reminders, alarms, dose windows, and permissions</string>
+    <string name="settings_attention_needed">Needs attention</string>
     <string name="settings_category_medications">Medications and privacy</string>
     <string name="settings_category_medications_desc">Tracking options and discreet notifications</string>
     <string name="settings_category_backup">Backup and data</string>
@@ -531,7 +539,6 @@
     <string name="settings_snooze_title">When dismissed, remind again in</string>
     <string name="settings_snooze_help">Swiping a reminder away (or tapping Snooze in the app) brings it back after this long</string>
     <string name="settings_minutes_short">%1$d min</string>
-    <string name="settings_minutes_tiny">%1$d m</string>
     <string name="settings_repeat_title">Remind again if no response</string>
     <string name="settings_repeat_help">Repeats a reminder you haven\'t acted on, until the window\'s end alarm</string>
     <string name="settings_confirm">Confirm before logging</string>
@@ -609,7 +616,8 @@
     <string name="window_add">Add window</string>
     <string name="window_edit">Edit window</string>
     <string name="window_starts">Starts</string>
-    <string name="window_ends_next_morning">%1$s · ends the next morning</string>
+    <string name="window_ends_next_day">%1$s · ends the next day</string>
+    <string name="window_long_duration_warning">This window is longer than 12 hours. Double-check AM/PM.</string>
     <string name="window_same_time">Start and end can\'t be the same time</string>
     <string name="duration_hours">%1$d h</string>
     <string name="duration_minutes">%1$d min</string>
@@ -617,6 +625,7 @@
     <string name="window_reminders_off_in_settings">Dose reminders are off in Settings</string>
     <string name="window_alarm_switch">Alarm if still unlogged at the end</string>
     <string name="window_alarms_off_in_settings">End-of-window alarms are off in Settings</string>
+    <string name="window_alarm_requires_reminder">Turn on this window\'s reminder first</string>
     <string name="window_delete">Delete window</string>
     <string name="window_delete_none_scheduled">No medications are scheduled in this window.</string>
     <string name="window_delete_choose">Choose where the doses in this window move:</string>
@@ -718,6 +727,7 @@
     <string name="editor_brand_name">Brand Name (Optional)</string>
     <string name="editor_brand_name_hint">e.g. Augmentin, Tylenol, Advil</string>
     <string name="editor_formula_name">Formula / Generic Name *</string>
+    <string name="editor_formula_name_short">Formula / generic name</string>
     <string name="editor_formula_name_hint">e.g. Amoxicillin / Clavulanate, Acetaminophen</string>
     <string name="editor_strength">Strength *</string>
     <string name="editor_strength_hint">e.g. 200 mg/mL</string>
@@ -747,12 +757,13 @@
         <item quantity="other">%1$d sites</item>
     </plurals>
     <string name="editor_site_numbered">%1$d. %2$s</string>
-    <string name="editor_move_up">Move up</string>
-    <string name="editor_move_down">Move down</string>
-    <string name="editor_remove_site">Remove site</string>
+    <string name="editor_move_up">Move %1$s up</string>
+    <string name="editor_move_down">Move %1$s down</string>
+    <string name="editor_remove_site">Remove %1$s</string>
     <string name="editor_add_custom_site">Add Custom Site</string>
     <string name="editor_summary_interval">Min %1$sh interval</string>
     <string name="editor_summary_max_doses">Max %1$s doses/day</string>
+    <string name="editor_summary_max_amount">Max %1$s %2$s/day</string>
     <string name="editor_pacing_summary_empty">Minimum time between doses &amp; daily limits</string>
     <string name="editor_pacing_title">Pacing &amp; Daily Limits (Optional)</string>
     <string name="editor_min_interval_hours">Min Interval (Hours)</string>
@@ -769,6 +780,7 @@
     <string name="editor_supplement_title_add">Add supplement</string>
     <string name="editor_supplement_title_edit">Edit supplement</string>
     <string name="editor_supplement_name">Supplement name *</string>
+    <string name="editor_supplement_name_short">Supplement name</string>
     <string name="editor_supplement_name_hint">e.g. Vitamin C, Pre-Workout, Fiber</string>
     <string name="editor_strength_short">Strength</string>
     <string name="editor_strength_optional_hint">Optional, e.g. 1000 mg</string>
@@ -859,7 +871,7 @@
     <string name="alarm_window_ended">DOSE WINDOW ENDED · %1$s</string>
     <string name="alarm_all_recorded">All doses for this window have already been recorded.</string>
     <string name="alarm_silence">Silence</string>
-    <string name="alarm_open_app">Open app</string>
+    <string name="alarm_take_all_anyway_ellipsis">Take all anyway…</string>
     <plurals name="alarm_take_ready">
         <item quantity="one">Take %1$d ready</item>
         <item quantity="other">Take %1$d ready</item>
@@ -1184,6 +1196,8 @@
     <string name="check_greater_than_zero">Must be greater than 0</string>
     <string name="check_whole_number">Enter a whole number</string>
     <string name="check_whole_number_one_plus">Enter a whole number of 1 or more</string>
+    <string name="check_npi_length" tools:ignore="PluralsCandidate">NPI is 10 digits (%1$d of 10)</string>
+    <string name="check_icd10_format">Format: letter + 2 digits, optional . and up to 4 characters (e.g. E11.9)</string>
 
     <!-- Dose pacing (domain/DoseEngine) -->
     <string name="pacing_amount_limit_reached">Daily amount limit reached</string>
@@ -1309,6 +1323,7 @@
         <item quantity="other">Last backup: %1$s · %2$d kept</item>
     </plurals>
     <string name="auto_backup_now">Back up now</string>
+    <string name="auto_backup_now_disabled_hint">Set a passphrase and backup folder first</string>
     <string name="auto_backup_err_permission">Folder permission was lost. Choose a backup folder again to resume automatic backups.</string>
     <string name="auto_backup_err_folder_missing">The backup folder couldn\'t be found. Choose another folder to resume automatic backups.</string>
     <string name="auto_backup_err_key_lost">Re-enter your backup passphrase so automatic backups can resume.</string>

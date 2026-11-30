@@ -4,7 +4,9 @@ package com.exaclast.regimen.ui.screens
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,21 +14,37 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.exaclast.regimen.R
+import com.exaclast.regimen.data.AutoBackupError
+import com.exaclast.regimen.data.AutoBackupStatus
+import com.exaclast.regimen.model.AppSettings
+import com.exaclast.regimen.notifications.DoseNotificationManager
 import com.exaclast.regimen.ui.components.AppSnackbarHost
 import com.exaclast.regimen.ui.components.CenteredContentBox
 import com.exaclast.regimen.ui.components.GroupItem
@@ -38,6 +56,9 @@ private const val REPO_URL = "https://github.com/exaclast/regimen"
 
 @Composable
 fun SettingsScreen(
+  settings: AppSettings,
+  backupKeyLost: Boolean,
+  autoBackupStatus: AutoBackupStatus,
   showDiagnostics: Boolean,
   onNavigateReminders: () -> Unit,
   onNavigateMedications: () -> Unit,
@@ -49,7 +70,22 @@ fun SettingsScreen(
 ) {
   val itemCount = if (showDiagnostics) 6 else 5
   val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
   val uriHandler = LocalUriHandler.current
+  var refreshTick by remember { mutableIntStateOf(0) }
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) refreshTick++
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+  val reminderProblem = remember(refreshTick, settings.notificationsEnabled) {
+    if (settings.notificationsEnabled) DoseNotificationManager.reminderProblem(context) else null
+  }
+  val remindersAttention = !settings.notificationsEnabled || reminderProblem != null
+  val backupAttention = backupKeyLost || autoBackupStatus.lastError != AutoBackupError.NONE
+  val attentionLabel = stringResource(R.string.settings_attention_needed)
   val versionText = remember(context) {
     val info = context.packageManager.getPackageInfo(
       context.packageName,
@@ -85,7 +121,9 @@ fun SettingsScreen(
           GroupItem(0, itemCount) {
             ListItem(
               supportingContent = { Text(stringResource(R.string.settings_category_reminders_desc)) },
-              trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+              trailingContent = {
+                SettingsRowTrailing(showAttention = remindersAttention, attentionDescription = attentionLabel)
+              },
               colors = groupListItemColors(),
               modifier = Modifier.clickable(onClick = onNavigateReminders),
             ) {
@@ -105,7 +143,9 @@ fun SettingsScreen(
           GroupItem(2, itemCount) {
             ListItem(
               supportingContent = { Text(stringResource(R.string.settings_category_backup_desc)) },
-              trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+              trailingContent = {
+                SettingsRowTrailing(showAttention = backupAttention, attentionDescription = attentionLabel)
+              },
               colors = groupListItemColors(),
               modifier = Modifier.clickable(onClick = onNavigateBackup),
             ) {
@@ -173,5 +213,24 @@ fun SettingsScreen(
       }
     }
     }
+  }
+}
+
+@Composable
+private fun SettingsRowTrailing(
+  showAttention: Boolean,
+  attentionDescription: String,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    if (showAttention) {
+      Badge(
+        containerColor = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { contentDescription = attentionDescription },
+      )
+    }
+    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
   }
 }

@@ -80,4 +80,30 @@ class NumberInputTest {
     assertEquals("S72.001A", NumberInput.filterIcd10("s72.001abc"))
     assertEquals("", NumberInput.filterIcd10("...---"))
   }
+
+  @Test
+  fun npiValidationHint_checksTenDigitsWhenNonBlank() {
+    assertNull(NumberInput.npiValidationHint(""))
+    assertNull(NumberInput.npiValidationHint("   "))
+    assertNull(NumberInput.npiValidationHint("1234567890"))
+    val partial = NumberInput.npiValidationHint("12345")
+    assertEquals("NPI is 10 digits (5 of 10)", partial?.resolve(com.exaclast.regimen.TestTexts))
+  }
+
+  @Test
+  fun icd10ValidationHint_validatesFormatWhenNonBlank() {
+    assertNull(NumberInput.icd10ValidationHint(""))
+    assertNull(NumberInput.icd10ValidationHint("E11.9"))
+    assertNull(NumberInput.icd10ValidationHint("S72.001A"))
+    assertNull(NumberInput.icd10ValidationHint("J01"))
+    assertNull(NumberInput.icd10ValidationHint("U07.1"))
+    assertEquals(
+      "Format: letter + 2 digits, optional . and up to 4 characters (e.g. E11.9)",
+      NumberInput.icd10ValidationHint("E1")?.resolve(com.exaclast.regimen.TestTexts),
+    )
+    assertEquals(
+      "Format: letter + 2 digits, optional . and up to 4 characters (e.g. E11.9)",
+      NumberInput.icd10ValidationHint("11.9")?.resolve(com.exaclast.regimen.TestTexts),
+    )
+  }
 }

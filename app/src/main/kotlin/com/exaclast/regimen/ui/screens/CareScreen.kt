@@ -2,7 +2,9 @@ package com.exaclast.regimen.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,6 +31,7 @@ import com.exaclast.regimen.data.RegimenSnapshot
 import com.exaclast.regimen.model.Labeled
 import com.exaclast.regimen.ui.components.AdaptiveSingleChoiceRow
 import com.exaclast.regimen.ui.components.AppSnackbarHost
+import com.exaclast.regimen.ui.components.ContentMaxWidth
 import com.exaclast.regimen.ui.components.tabContentInsets
 import com.exaclast.regimen.ui.components.label
 
@@ -69,6 +72,9 @@ fun CareScreen(
   }
 
   var selectedTab by rememberSaveable { mutableStateOf(CareSubTab.INDICATIONS) }
+  var indicationsQuery by rememberSaveable { mutableStateOf("") }
+  var showPastIndications by rememberSaveable { mutableStateOf(false) }
+  var showPastProviders by rememberSaveable { mutableStateOf(false) }
   val indicationsListState = rememberLazyListState()
   val providersListState = rememberLazyListState()
   val fabExpanded by remember {
@@ -93,6 +99,12 @@ fun CareScreen(
       )
     },
     floatingActionButton = {
+      val addLabel = stringResource(
+        when (selectedTab) {
+          CareSubTab.INDICATIONS -> R.string.indications_add
+          CareSubTab.PROVIDERS -> R.string.providers_add
+        },
+      )
       ExtendedFloatingActionButton(
         onClick = {
           when (selectedTab) {
@@ -101,47 +113,46 @@ fun CareScreen(
           }
         },
         expanded = fabExpanded,
-        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-        text = {
-          Text(
-            stringResource(
-              when (selectedTab) {
-                CareSubTab.INDICATIONS -> R.string.indications_add
-                CareSubTab.PROVIDERS -> R.string.providers_add
-              },
-            ),
-          )
-        },
+        icon = { Icon(Icons.Default.Add, contentDescription = if (fabExpanded) null else addLabel) },
+        text = { Text(addLabel) },
       )
     },
     snackbarHost = { AppSnackbarHost() },
   ) { padding ->
-    val switcher: @Composable () -> Unit = {
+    Column(
+      horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(padding),
+    ) {
       AdaptiveSingleChoiceRow(
         options = CareSubTab.entries,
         selected = selectedTab,
         onSelect = { selectedTab = it },
         label = { it.label() },
-        modifier = Modifier.padding(bottom = 12.dp),
+        modifier = Modifier
+          .widthIn(max = ContentMaxWidth)
+          .fillMaxWidth()
+          .padding(horizontal = 16.dp, vertical = 8.dp),
       )
-    }
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(padding),
-    ) {
       when (selectedTab) {
         CareSubTab.INDICATIONS -> IndicationListBody(
           snapshot = snapshot,
           listState = indicationsListState,
           onOpenIndication = onOpenIndication,
-          topContent = switcher,
+          query = indicationsQuery,
+          onQueryChange = { indicationsQuery = it },
+          showPast = showPastIndications,
+          onShowPastChange = { showPastIndications = it },
+          modifier = Modifier.weight(1f),
         )
         CareSubTab.PROVIDERS -> ProviderListBody(
           snapshot = snapshot,
           listState = providersListState,
           onOpenProvider = onOpenProvider,
-          topContent = switcher,
+          showPast = showPastProviders,
+          onShowPastChange = { showPastProviders = it },
+          modifier = Modifier.weight(1f),
         )
       }
     }

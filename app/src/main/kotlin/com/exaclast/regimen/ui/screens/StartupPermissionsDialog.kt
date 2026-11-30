@@ -73,6 +73,8 @@ fun StartupPermissionsDialog(
   val coroutineScope = rememberCoroutineScope()
   var refreshTick by remember { mutableIntStateOf(0) }
   var nanoProgressMessage by remember { mutableStateOf<String?>(null) }
+  var nanoInitiating by remember { mutableStateOf(false) }
+  var nanoDownloadFailed by remember { mutableStateOf(false) }
   val initiatingMessage = stringResource(R.string.nano_initiating)
   val downloadFailedMessage = stringResource(R.string.nano_download_failed)
   val nanoTexts = LocalResources.current.texts()
@@ -196,20 +198,26 @@ fun StartupPermissionsDialog(
             NanoAiCard(
               nanoStatus = nanoStatus,
               nanoProgressMessage = nanoProgressMessage,
+              isInitiating = nanoInitiating,
+              downloadFailed = nanoDownloadFailed,
               onDownloadClick = {
                 coroutineScope.launch {
+                  nanoInitiating = true
+                  nanoDownloadFailed = false
                   nanoProgressMessage = initiatingMessage
                   DrugBarcodeScanner.startNanoDownload(
                     onProgress = { msg -> nanoProgressMessage = msg.resolve(nanoTexts) }
                   ).fold(
                     onSuccess = {
+                      nanoInitiating = false
                       nanoStatus = DrugBarcodeScanner.checkNanoStatus()
                       refreshTick++
                       onPermissionsChanged()
                     },
                     onFailure = { err ->
+                      nanoInitiating = false
+                      nanoDownloadFailed = true
                       nanoProgressMessage = err.userMessage(nanoTexts) ?: downloadFailedMessage
-                      DrugBarcodeScanner.openAiCoreSettings(context)
                     }
                   )
                 }
@@ -360,6 +368,7 @@ fun PermissionItemCard(
   isGranted: Boolean,
   actionLabel: String? = null,
   actionContentDescription: String? = null,
+  actionEnabled: Boolean = true,
   onActionClick: (() -> Unit)? = null,
 ) {
   Surface(
@@ -422,6 +431,7 @@ fun PermissionItemCard(
       } else if (actionLabel != null && onActionClick != null) {
         FilledTonalButton(
           onClick = onActionClick,
+          enabled = actionEnabled,
           modifier = if (actionContentDescription != null) {
             Modifier.semantics { contentDescription = actionContentDescription }
           } else {

@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -65,6 +67,7 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.exaclast.regimen.ui.components.doseText
 import com.exaclast.regimen.ui.components.warning
 import androidx.compose.runtime.Composable
@@ -73,6 +76,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,7 +91,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.exaclast.regimen.MainActivity
 import com.exaclast.regimen.R
 import com.exaclast.regimen.data.RegimenRepository
 import com.exaclast.regimen.domain.DoseEngine
@@ -174,7 +177,6 @@ class DoseAlarmActivity : ComponentActivity() {
             logAll(items, DoseStatus.SKIPPED)
             if (finishAfter) finish()
           },
-          onOpenApp = ::openApp,
           onNothingPending = ::silence,
           onSilence = ::silence,
           onDismiss = {
@@ -265,26 +267,6 @@ class DoseAlarmActivity : ComponentActivity() {
     }
   }
 
-  /** Doses over a pacing limit are logged from the app, which explains the limit first. */
-  private fun openApp() {
-    silence()
-    fun launch() {
-      startActivity(Intent(this, MainActivity::class.java))
-      finish()
-    }
-    val keyguard = getSystemService(KeyguardManager::class.java)
-    if (keyguard?.isKeyguardLocked == true) {
-      keyguard.requestDismissKeyguard(
-        this,
-        object : KeyguardManager.KeyguardDismissCallback() {
-          override fun onDismissSucceeded() = launch()
-        },
-      )
-    } else {
-      launch()
-    }
-  }
-
   private fun silence() {
     isRinging = false
     ringTimeoutHandler.removeCallbacks(stopRinging)
@@ -334,7 +316,6 @@ fun DoseAlarmScreen(
   onTake: (List<ScheduledDoseItem>, Boolean) -> Unit,
   onSnooze: (List<ScheduledDoseItem>, Int, Boolean) -> Unit,
   onSkip: (List<ScheduledDoseItem>, Boolean) -> Unit,
-  onOpenApp: () -> Unit,
   onNothingPending: () -> Unit,
   onSilence: () -> Unit = {},
   onDismiss: () -> Unit,
@@ -402,6 +383,10 @@ fun DoseAlarmScreen(
 
   val compactHeight = isCompactWindowHeight()
   val largeFontScale = isLargeFontScale()
+  var confirmTakeAnywayKeys by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+  val confirmTakeAnywayItems = remember(activeItems, confirmTakeAnywayKeys) {
+    activeItems.filter { it.key in confirmTakeAnywayKeys }
+  }
 
   Surface(
     modifier = Modifier.fillMaxSize(),
@@ -607,7 +592,14 @@ fun DoseAlarmScreen(
               item = item,
               showActions = showItemActions,
               largeFontScale = largeFontScale,
-              onTake = { onTake(listOf(item), activeItems.size <= 1) },
+              onTake = {
+                if (item.pacing.canTakeNow) {
+                  onTake(listOf(item), activeItems.size <= 1)
+                } else {
+                  onSilence()
+                  confirmTakeAnywayKeys = listOf(item.key)
+                }
+              },
               onSnooze = { onSnooze(listOf(item), snapshot.settings.snoozeMinutes, activeItems.size <= 1) },
               onSkip = { onSkip(listOf(item), activeItems.size <= 1) },
             )
@@ -618,10 +610,12 @@ fun DoseAlarmScreen(
 
         // Action Buttons
         val count = activeItems.size
-        // Doses over a pacing limit are left out of Take; each card says why.
+        // Doses over a pacing limit skip single-tap Take, offering confirmation ("Take anyway…").
         val readyItems = activeItems.filter { it.pacing.canTakeNow }
         val takeLabel = when {
-          readyItems.isEmpty() -> stringResource(R.string.alarm_open_app)
+          readyItems.isEmpty() -> stringResource(
+            if (count == 1) R.string.take_anyway_ellipsis else R.string.alarm_take_all_anyway_ellipsis,
+          )
           readyItems.size < count -> pluralStringResource(R.plurals.alarm_take_ready, readyItems.size, readyItems.size)
           count == 1 -> stringResource(R.string.alarm_take_dose)
           else -> stringResource(R.string.alarm_take_all, count)
@@ -633,7 +627,14 @@ fun DoseAlarmScreen(
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Button(
-            onClick = { if (readyItems.isEmpty()) onOpenApp() else onTake(readyItems, readyItems.size == count) },
+            onClick = {
+              if (readyItems.isEmpty()) {
+                onSilence()
+                confirmTakeAnywayKeys = activeItems.map { it.key }
+              } else {
+                onTake(readyItems, readyItems.size == count)
+              }
+            },
             modifier = Modifier
               .fillMaxWidth()
               .heightIn(min = 56.dp),
@@ -664,6 +665,65 @@ fun DoseAlarmScreen(
       }
       }
     }
+  }
+
+  if (confirmTakeAnywayItems.isNotEmpty()) {
+    AlertDialog(
+      onDismissRequest = { confirmTakeAnywayKeys = emptyList() },
+      icon = { Icon(Icons.Default.Warning, contentDescription = null) },
+      title = {
+        Text(
+          if (confirmTakeAnywayItems.size == 1) {
+            stringResource(R.string.today_take_anyway_title, confirmTakeAnywayItems.single().medication.primaryName)
+          } else {
+            pluralStringResource(R.plurals.today_take_all_anyway_title, confirmTakeAnywayItems.size, confirmTakeAnywayItems.size)
+          },
+        )
+      },
+      text = {
+        if (confirmTakeAnywayItems.size == 1) {
+          val single = confirmTakeAnywayItems.single()
+          Text(
+            listOfNotNull(
+              single.pacing.warning(),
+              stringResource(if (single.medication.isSupplement) R.string.pacing_from_supplement_settings else R.string.pacing_from_settings),
+            ).joinToString(" "),
+          )
+        } else {
+          val limited = confirmTakeAnywayItems.joinToString { it.medication.primaryName }
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.today_pacing_limits_apply, limited))
+            confirmTakeAnywayItems.forEach { item ->
+              item.pacing.warning()?.let { warning ->
+                Text(
+                  text = stringResource(R.string.notif_limit_line, item.medication.primaryName, warning),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            val chosen = confirmTakeAnywayItems
+            confirmTakeAnywayKeys = emptyList()
+            onTake(chosen, chosen.size >= activeItems.size)
+          },
+        ) {
+          Text(
+            stringResource(if (confirmTakeAnywayItems.size == 1) R.string.today_take_anyway else R.string.today_take_all),
+          )
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmTakeAnywayKeys = emptyList() }) {
+          Text(stringResource(R.string.action_cancel))
+        }
+      },
+    )
   }
 }
 
@@ -922,7 +982,7 @@ private fun AlarmItemCard(
 
       if (showActions) {
         Spacer(Modifier.height(12.dp))
-        val takeLabel = stringResource(R.string.take)
+        val takeLabel = stringResource(if (item.pacing.canTakeNow) R.string.take else R.string.take_anyway_ellipsis)
         val snoozeLabel = stringResource(R.string.action_snooze)
         val skipLabel = stringResource(R.string.action_skip)
         if (largeFontScale) {
@@ -932,7 +992,6 @@ private fun AlarmItemCard(
           ) {
             FilledTonalButton(
               onClick = onTake,
-              enabled = item.pacing.canTakeNow,
               modifier = Modifier.fillMaxWidth(),
               shape = RoundedCornerShape(12.dp),
             ) {
@@ -966,7 +1025,6 @@ private fun AlarmItemCard(
           ) {
             FilledTonalButton(
               onClick = onTake,
-              enabled = item.pacing.canTakeNow,
               modifier = Modifier.weight(1f),
               shape = RoundedCornerShape(12.dp),
               contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),

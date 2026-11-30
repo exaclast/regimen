@@ -1,6 +1,6 @@
 # Regimen Backlog
 
-The one list of everything still to do. Last reconciled 2026-11-29 against `v1.0.0-beta3` (`362705b`) and UX audit Phase 1 on `main`.
+The one list of everything still to do. Last reconciled 2026-11-30 against UX audit Phase 2 (`T-137`–`T-142`), instrumented test suite (`T-123`), `D-2`/`D-4` decisions, dev build rename (`com.exaclast.regimen.dev`), and pre-1.0 dependency updates.
 
 | Other documents | What's in them |
 |-----------------|----------------|
@@ -61,9 +61,8 @@ is not part of the v1.0 promise.
 
 ### Up next
 
-v1.0 (M5) is in beta (`v1.0.0-beta3`); next priorities:
+v1.0 (M5) release gates, UX audit Phase 1 & 2 (`T-131`–`T-142`), and initial instrumented tests (`T-123`) are complete (ready for physical Pixel device checks and tagging `v1.0.0`); next feature priorities:
 
-0. **Pre-1.0.0 UX audit polish (`T-131`–`T-142`):** Phase 1 (`T-131`–`T-136`) is shipped; Phase 2 (`T-137`–`T-142`) covers layout, form ergonomics, detail scannability, and TalkBack polish before final `1.0.0`.
 1. **RxCUI, NPI, ICD-10, & DSLD lookup (`T-124`, `T-126`, `T-129`, `T-128`):** Exact/probable OpenFDA NDC + manufacturer match falling back to RxNorm (`rxcui` SCD/SBD); CMS NPPES provider lookup (NUCC `taxonomyCode`, `credential`, `practiceNpi`; optional `npi` shipped); opt-in ICD-10-CM lookup (`Indication.icd10` shipped); OpenFDA Rx/OTC auto-detection and NIH DSLD dietary supplement lookup
 2. **M4 (Everyday features):** App lock (**T-097**), home-screen widget (**T-100**), refill and supply tracking (**T-095**), combined daily limits (**T-096**)
 3. **M2 (Adaptive):** List-detail two-pane scenes (**T-069**), desktop/wide Today grid (**T-070**), two-column editors (**T-071**), keyboard shortcuts and tooltips (**T-073**, **T-074**)
@@ -95,7 +94,6 @@ v1.0 (M5) is in beta (`v1.0.0-beta3`); next priorities:
 | T-114 | Reminders and the alarm screen don't say a dose is new; only Today flags the first dose after a titration step | P3 | S | — | T-113 |
 | T-120 | Localization left-overs: a lint check for hardcoded Compose text (Android Lint only checks XML). Still English by design: the default dose window names and site presets (stored data), the demo data, the backup file name, the "See package" strength placeholder, and the model prompt | P3 | S | — | — |
 | T-115 | "Plan a change" can't set injection details: they change from a date only through the medication editor's "From a date". Fine for now; revisit if planning equipment changes ahead is common | P3 | M | — | T-113 |
-| T-137 | Today top bar & missed-window polish: remove 48 dp invisible `Go to today` gap, add `"Take N ready"` option + limit summary in `Take all` pacing dialog, soften crimson missed-window styling when all doses are snoozed, calm rest-day `EmptyDayCard` copy, clickable `DONE` window header, `DayLogList` edit cue, and `DoseCard` 3-button row font-scale wrap | P2 | S | M5 | UX pass |
 
 ### Medication data and label scanning
 
@@ -115,8 +113,6 @@ v1.0 (M5) is in beta (`v1.0.0-beta3`); next priorities:
 |----|------|-----|------|------|-----|
 | T-047 | Guided add-medication flow (identify → dose → schedule → limits → details): generic name before brand, short dropdown values, unit suffixes, explain disabled scan buttons | P2 | L | — | U18, F2, P2 |
 | T-049 | Create an acute indication from the medication editor, pre-filled from the course | P3 | M | — | roadmap |
-| T-138 | Medication & Supplement editor form ergonomics: collapsible `Indications` section, surface blank required fields in `"Fix to save"` banner, error indicator on collapsed `CollapsibleFormSection`, add error banner to `ScheduleEditorScreen`, add `isError` to `DatePickerField`, include `Max Daily Amount` in `PacingEditorSection` summary, and `ImeAction`/`KeyboardCapitalization` across editors | P2 | M | M5 | UX pass |
-| T-141 | NPI & ICD-10 input validation hints: show digit count / format guidance when non-empty and incomplete/invalid instead of silently saving partial codes | P2 | S | M5 | UX pass |
 
 ### Data integrity and sync readiness
 
@@ -146,15 +142,11 @@ Measurements and device notes are in `designs/form-factors.md`.
 | T-080 | (partial) Specific-dates calendar always starts on Sunday (TalkBack role and full date label shipped in v1.0) | P3 | S | — | Low |
 | T-082 | Search is inconsistent: app bar on Medications, inline box on Indications, none on Providers | P3 | S | — | O10 |
 | T-083 | Expressive polish: short nav bar, type scale and `Shapes`, progress ring and haptic on completing the day, motion, newer M3 components, empty-state art, Live Update notifications | P3 | M | — | P2, P3, U26 |
-| T-139 | Detail screens scannability & actions: Medication Detail (collapse empty Pacing rows, trailing chevrons on clickable Indication/Prescriber rows, fix `"Source: Prescribed"` / `"Prescribed:"` repetition, supplement-aware copy & skipped-log amount fix, `AdjustmentEditorScreen` blank-strength label); Indication Detail (drop redundant Type/Status/Diagnosis rows, unify date format, tappable Secondary/Primary links, preserve `icd10` in `"Had this again"`); Provider Detail (Copy actions for Phone/Email/NPI/ICD-10 with fallback snackbar, `Edit` action on prescribed meds, fix `ProviderIndicationsDialog` past-indication filtering & `rememberSaveable`) | P2 | S | M5 | UX pass |
-| T-140 | Care tab, List & Settings polish: pin Care `Indications | Providers` switcher & preserve `query`/`showPast`; Settings hub live attention badges; SettingsReminders `min` vs `m` consistency & dim snooze/repeat when global reminders off; DoseWindowEditor disabled alarm switch subtitle & overnight `"ends the next day"` + >12 h warning; SettingsBackup disabled `Back up now` cue, don't auto-enable on folder change while off, clickable error-card chevrons; `NanoAiCard` don't auto-jump on failure & disable while initiating; `MedicationListScreen` empty-list search, Finished `Hide` during search, IME Search dismiss | P2 | S | M5 | UX pass |
-| T-142 | Accessibility & TalkBack pass: add `contentDescription` on collapsed Extended FABs across Medications/Supplements/Care/Indications/Providers, merge `DatePickerField`/`TimePickerField` into a single TalkBack focus node, add `Mild`/`Life-threatening` captions + `stateDescription` on Severity `Slider`, raise link-picker checkbox rows & `SpecificDatesPicker` cells to >=48 dp, add `heading()` semantics on Today windows / editor section titles, and parameterize `SitesEditorSection` action labels with site name | P2 | S | M5 | UX pass |
 
 ### Build and code quality
 
 | ID | Task | Pri | Size | Goal | Was |
 |----|------|-----|------|------|-----|
-| T-123 | Compose UI tests for the take flow and state restoration, plus instrumented Undo after Replace (`androidTest` is empty; Robolectric repository and receiver tests shipped in T-085) | P2 | L | — | split from T-085 |
 | T-088 | Baseline Profile | P3 | S | — | O2 |
 | T-089 | Reduce recomposition: `RegimenApp` collects all of `uiState` at the root | P3 | M | — | O3 |
 | T-091 | Cleanup: dead `is_pcp_sort` query, `KEY_SEEDED_INITIAL`, `InfoGroup`, `sortOrder`, `windowSoftInputMode` on `<application>`; stale names (`DrugBarcodeScanner`, "v3" KDoc, editor "dialog" KDoc) | P3 | S | — | O9, A18 |
@@ -212,12 +204,11 @@ Shipped, but never confirmed on a device. Clear these opportunistically; if one 
 | Date picker label | TalkBack on a date field | Announces "Choose <label>" (F1; the label is in the code now) | F1 |
 | Indication editor | Open it on a phone | The three-way kind selector fits | F3 |
 | Reminder blocked notice | Deny notifications (or block a channel, exact alarms, full-screen) in system settings, open Today | A "Fix" notice names the problem and opens the right settings page; it goes away on return once fixed | T-001 |
-| Label photo cleanup | Take photos, read the label (or Discard), then check `cache/label_scans` | Folder is gone; also after killing the app mid-scan and relaunching | T-050 |
-| Selections survive rotation | In a schedule editor pick windows, weekdays, specific dates; rotate or fold/unfold. Also take a label photo, rotate before "Read label" | Selections and photos are still there | T-038 |
+| Label photo cleanup | Take photos, read the label (or Discard), then check `cache/label_scans` | Folder is gone (stale relaunch cleanup also covered by `NavigationAndStateRestorationUiTest`; camera scan discard remains a Pixel check) | T-050 |
+| Selections survive rotation | In a schedule editor pick windows, weekdays, specific dates; rotate or fold/unfold. Also take a label photo, rotate before "Read label" | Selections and photos are still there (`editorInputSurvivesActivityRecreation` covers Medication editor recreation; schedule/photo rotation remain device checks) | T-038 |
 | Split-screen and window resize | Resize through compact, medium, expanded; repeat after T-069 | Layout follows, selection survives | form factors |
 | Dark theme on tablet and foldable | Repeat the screen pass | No contrast problems | form factors |
-| Passphrase timing | Time the PBKDF2 step (600k iterations) | Well under 1 second | known gap |
-| Delete from a detail page | Delete a medication, a provider and an indication from their pages | Goes back once, to the list | T-045 |
+| Passphrase timing | Time the PBKDF2 step (600k iterations) on physical Pixel hardware | Well under 1 second (`1233 ms` measured on ARM64 emulator; verify on Pixel) | known gap |
 | Plan a change with a strength | Plan a change, type a strength | The NDC field's hint says it will be blank from that date | T-113 |
 | Insulin syringe migration | Install over a build from before `d617fdf` with a syringe description | Type is filled in, text gone | T-113 |
 | Schedule versioning & same-day window guard | Edit a schedule with logs using "Change from date"; also add a window earlier today in Fix mode | Old schedule ends before effective date and collapses under "Past schedules"; newly added earlier window today isn't back-filled as missed | T-014, T-015 |

@@ -82,6 +82,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -271,6 +273,7 @@ fun <T> AdaptiveSingleChoiceRow(
   onSelect: (T) -> Unit,
   label: @Composable (T) -> String,
   modifier: Modifier = Modifier,
+  enabled: Boolean = true,
 ) {
   if (isLargeFontScale()) {
     FlowRow(
@@ -281,6 +284,7 @@ fun <T> AdaptiveSingleChoiceRow(
       options.forEach { option ->
         FilterChip(
           selected = option == selected,
+          enabled = enabled,
           onClick = { onSelect(option) },
           label = { Text(label(option)) },
         )
@@ -291,6 +295,7 @@ fun <T> AdaptiveSingleChoiceRow(
       options.forEachIndexed { i, option ->
         SegmentedButton(
           selected = option == selected,
+          enabled = enabled,
           onClick = { onSelect(option) },
           shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
           icon = {},
@@ -405,9 +410,15 @@ fun groupListItemColors(
 
 /** Label/value row for detail screens. */
 @Composable
-fun InfoRow(label: String, value: String, onClick: (() -> Unit)? = null) {
+fun InfoRow(
+  label: String,
+  value: String,
+  onClick: (() -> Unit)? = null,
+  trailingContent: (@Composable () -> Unit)? = null,
+) {
   ListItem(
     overlineContent = { Text(label) },
+    trailingContent = trailingContent,
     colors = groupListItemColors(),
     modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
   ) { Text(value) }
@@ -576,25 +587,33 @@ fun DatePickerField(
   modifier: Modifier = Modifier,
   allowClear: Boolean = true,
   supportingText: String? = null,
+  isError: Boolean = false,
 ) {
   var open by rememberSaveable { mutableStateOf(false) }
   val parsed = NumberInput.parseIsoDate(valueIso)
+  val displayValue = parsed?.let { UiFormat.date(it) } ?: valueIso
+  val notSet = stringResource(R.string.value_not_set)
+  val accessibilitySummary = listOfNotNull(label, displayValue.ifBlank { notSet }, supportingText).joinToString(", ")
   Box(modifier = modifier) {
     OutlinedTextField(
-      value = parsed?.let { UiFormat.date(it) } ?: valueIso,
+      value = displayValue,
       onValueChange = {},
       readOnly = true,
       singleLine = true,
+      isError = isError,
       label = { Text(label) },
       supportingText = supportingText?.let { { Text(it) } },
       trailingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier
+        .fillMaxWidth()
+        .clearAndSetSemantics {},
     )
-    // Overlay so the whole field opens the picker (read-only text fields don't report clicks).
+    // Overlay so the whole field opens the picker as one button node for TalkBack.
     Box(
       modifier = Modifier
         .matchParentSize()
-        .clickable(onClickLabel = stringResource(R.string.choose_field, label)) { open = true },
+        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.choose_field, label)) { open = true }
+        .semantics { contentDescription = accessibilitySummary },
     )
   }
   if (open) {
@@ -689,20 +708,25 @@ fun TimePickerField(
 ) {
   var open by rememberSaveable { mutableStateOf(false) }
   val context = LocalContext.current
+  val formattedTime = TimeOfDayBucket.formatClockTime(hour, minute)
+  val accessibilitySummary = "$label, $formattedTime"
   Box(modifier = modifier) {
     OutlinedTextField(
-      value = TimeOfDayBucket.formatClockTime(hour, minute),
+      value = formattedTime,
       onValueChange = {},
       readOnly = true,
       singleLine = true,
       label = { Text(label) },
       trailingIcon = { Icon(Icons.Default.Schedule, contentDescription = null) },
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier
+        .fillMaxWidth()
+        .clearAndSetSemantics {},
     )
     Box(
       modifier = Modifier
         .matchParentSize()
-        .clickable(onClickLabel = stringResource(R.string.choose_field, label)) { open = true },
+        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.choose_field, label)) { open = true }
+        .semantics { contentDescription = accessibilitySummary },
     )
   }
   if (open) {

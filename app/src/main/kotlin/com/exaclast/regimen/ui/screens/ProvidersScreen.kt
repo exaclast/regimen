@@ -2,6 +2,9 @@
 
 package com.exaclast.regimen.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,8 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
@@ -54,6 +60,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +70,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +83,8 @@ import com.exaclast.regimen.domain.IndicationTimeline
 import com.exaclast.regimen.model.Indication
 import com.exaclast.regimen.model.Provider
 import com.exaclast.regimen.model.RegimenItem
+import com.exaclast.regimen.model.texts
+import com.exaclast.regimen.ui.NumberInput
 import com.exaclast.regimen.ui.components.AdaptiveMediumTopAppBar
 import com.exaclast.regimen.ui.components.AppSnackbarHost
 import com.exaclast.regimen.ui.components.CenteredContentBox
@@ -82,6 +95,7 @@ import com.exaclast.regimen.ui.components.GroupItem
 import com.exaclast.regimen.ui.components.GroupedColumn
 import com.exaclast.regimen.ui.components.InfoRow
 import com.exaclast.regimen.ui.components.ListContentPadding
+import com.exaclast.regimen.ui.components.LocalSnackbarHostState
 import com.exaclast.regimen.ui.components.SectionHeader
 import com.exaclast.regimen.ui.components.SwitchRow
 import com.exaclast.regimen.ui.components.UiFormat
@@ -89,6 +103,7 @@ import com.exaclast.regimen.ui.components.addHorizontal
 import com.exaclast.regimen.ui.components.groupListItemColors
 import com.exaclast.regimen.ui.components.tabContentInsets
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProviderListScreen(
@@ -114,11 +129,12 @@ fun ProviderListScreen(
       )
     },
     floatingActionButton = {
+      val addLabel = stringResource(R.string.providers_add)
       ExtendedFloatingActionButton(
         onClick = onAddProvider,
         expanded = fabExpanded,
-        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-        text = { Text(stringResource(R.string.providers_add)) },
+        icon = { Icon(Icons.Default.Add, contentDescription = if (fabExpanded) null else addLabel) },
+        text = { Text(addLabel) },
       )
     },
     snackbarHost = { AppSnackbarHost() },
@@ -138,30 +154,20 @@ internal fun ProviderListBody(
   listState: LazyListState,
   onOpenProvider: (String) -> Unit,
   modifier: Modifier = Modifier,
-  topContent: (@Composable () -> Unit)? = null,
+  showPast: Boolean? = null,
+  onShowPastChange: ((Boolean) -> Unit)? = null,
 ) {
   val today = LocalDate.now()
   val (past, providers) = snapshot.providers.partition { IndicationTimeline.isPast(it, today) }
   val (regular, asNeeded) = providers.partition { it.isRegular }
-  var showPast by rememberSaveable { mutableStateOf(false) }
+  var localShowPast by rememberSaveable { mutableStateOf(false) }
+  val activeShowPast = showPast ?: localShowPast
+  val setShowPast: (Boolean) -> Unit = onShowPastChange ?: { localShowPast = it }
   val regularTitle = stringResource(R.string.providers_regular)
   val asNeededTitle = stringResource(R.string.providers_as_needed)
 
   if (snapshot.providers.isEmpty()) {
-    if (topContent != null) {
-      CenteredContentBox(modifier = modifier.fillMaxSize()) { extra ->
-        Column(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 16.dp + extra, end = 16.dp + extra, top = 8.dp),
-        ) {
-          topContent()
-          EmptyListMessage(stringResource(R.string.providers_empty), Modifier.weight(1f))
-        }
-      }
-    } else {
-      EmptyListMessage(stringResource(R.string.providers_empty), modifier)
-    }
+    EmptyListMessage(stringResource(R.string.providers_empty), modifier)
     return
   }
   CenteredContentBox(
@@ -173,9 +179,6 @@ internal fun ProviderListBody(
       contentPadding = ListContentPadding.addHorizontal(extra),
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-      if (topContent != null) {
-        item(key = "top-content") { topContent() }
-      }
       listOf(regularTitle to regular, asNeededTitle to asNeeded).filter { it.second.isNotEmpty() }.forEach { (title, group) ->
         item(key = "header-$title") { SectionHeader(title) }
         itemsIndexed(group, key = { _, p -> p.id }) { index, doc ->
@@ -188,10 +191,10 @@ internal fun ProviderListBody(
         item(key = "past-header") {
           SectionHeader(
             title = stringResource(R.string.providers_past, past.size),
-            action = { TextButton(onClick = { showPast = !showPast }) { Text(stringResource(if (showPast) R.string.action_hide else R.string.action_show)) } },
+            action = { TextButton(onClick = { setShowPast(!activeShowPast) }) { Text(stringResource(if (activeShowPast) R.string.action_hide else R.string.action_show)) } },
           )
         }
-        if (showPast) {
+        if (activeShowPast) {
           itemsIndexed(past, key = { _, p -> p.id }) { index, doc ->
             GroupItem(index = index, count = past.size, onClick = { onOpenProvider(doc.id) }) {
               ProviderListItem(doc, snapshot, past = true)
@@ -252,6 +255,7 @@ fun ProviderDetailScreen(
   onOpenMedication: (String) -> Unit,
   onOpenIndication: (String) -> Unit,
   onSetIndications: (Set<String>) -> Unit,
+  onSetMedications: (Set<String>) -> Unit,
 ) {
   val provider = snapshot.providers.find { it.id == providerId }
   if (provider == null) {
@@ -259,14 +263,27 @@ fun ProviderDetailScreen(
     return
   }
   val context = LocalContext.current
+  val resources = LocalResources.current
+  val snackbarHostState = LocalSnackbarHostState.current
+  val scope = rememberCoroutineScope()
   val linkedMeds = snapshot.medications.filter { it.prescriberId == provider.id }
   val linkedIndications = snapshot.indications
     .filter { provider.id in it.providerIds }
     .sortedWith(compareBy<Indication> { snapshot.isArchived(it) }.thenBy { it.name.lowercase() })
-  var editIndications by remember { mutableStateOf(false) }
+  val linkedIndicationIds = remember(linkedIndications) { linkedIndications.mapTo(HashSet()) { it.id } }
+  val indicationOptions = snapshot.indications.filter { !snapshot.isArchived(it) || it.id in linkedIndicationIds }
+  var editIndications by rememberSaveable { mutableStateOf(false) }
+  var editMedications by rememberSaveable { mutableStateOf(false) }
   var menuOpen by remember { mutableStateOf(false) }
   var confirmDelete by remember { mutableStateOf(false) }
   val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+  fun copyValue(label: String, value: String, fallback: Boolean = false) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+    val msg = resources.getString(if (fallback) R.string.provider_copied_fallback else R.string.copied_value, label)
+    scope.launch { snackbarHostState.showSnackbar(msg) }
+  }
 
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -323,10 +340,22 @@ fun ProviderDetailScreen(
         val rows = buildList<Triple<String, String, (() -> Unit)?>> {
           provider.practice?.takeIf { it.isNotBlank() }?.let { add(Triple(practiceLabel, it, null)) }
           phone?.let {
-            add(Triple(phoneLabel, it) { context.startActivityOrIgnore(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it"))) })
+            add(
+              Triple(phoneLabel, it) {
+                if (!context.startActivityOrIgnore(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it")))) {
+                  copyValue(phoneLabel, it, fallback = true)
+                }
+              },
+            )
           }
           email?.let {
-            add(Triple(emailLabel, it) { context.startActivityOrIgnore(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$it"))) })
+            add(
+              Triple(emailLabel, it) {
+                if (!context.startActivityOrIgnore(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$it")))) {
+                  copyValue(emailLabel, it, fallback = true)
+                }
+              },
+            )
           }
         }
         GroupedColumn {
@@ -340,8 +369,22 @@ fun ProviderDetailScreen(
               ListItem(
                 overlineContent = { Text(label) },
                 trailingContent = when (label) {
-                  phoneLabel -> ({ Icon(Icons.Default.Call, contentDescription = stringResource(R.string.provider_call)) })
-                  emailLabel -> ({ Icon(Icons.Default.Email, contentDescription = stringResource(R.string.provider_send_email)) })
+                  phoneLabel -> ({
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      IconButton(onClick = { copyValue(phoneLabel, value) }) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.action_copy_named, phoneLabel))
+                      }
+                      Icon(Icons.Default.Call, contentDescription = stringResource(R.string.provider_call))
+                    }
+                  })
+                  emailLabel -> ({
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      IconButton(onClick = { copyValue(emailLabel, value) }) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.action_copy_named, emailLabel))
+                      }
+                      Icon(Icons.Default.Email, contentDescription = stringResource(R.string.provider_send_email))
+                    }
+                  })
                   else -> null
                 },
                 colors = groupListItemColors(),
@@ -353,14 +396,29 @@ fun ProviderDetailScreen(
 
       item(key = "care") {
         SectionHeader(stringResource(R.string.provider_care))
+        val npiLabel = stringResource(R.string.field_npi)
         val rows = listOfNotNull(
-          provider.npi?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.field_npi) to it },
+          provider.npi?.takeIf { it.isNotBlank() }?.let { npiLabel to it },
           stringResource(R.string.field_started) to (UiFormat.dateIso(provider.careStartDateIso) ?: stringResource(R.string.value_not_set)),
           stringResource(R.string.field_ended) to (UiFormat.dateIso(provider.careEndDateIso) ?: stringResource(R.string.value_ongoing)),
           provider.notes?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.field_notes) to it },
         )
         GroupedColumn {
-          rows.forEachIndexed { i, (label, value) -> GroupItem(index = i, count = rows.size) { InfoRow(label, value) } }
+          rows.forEachIndexed { i, (label, value) ->
+            GroupItem(index = i, count = rows.size) {
+              InfoRow(
+                label = label,
+                value = value,
+                trailingContent = if (label == npiLabel) {
+                  {
+                    IconButton(onClick = { copyValue(npiLabel, value) }) {
+                      Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.action_copy_named, npiLabel))
+                    }
+                  }
+                } else null,
+              )
+            }
+          }
         }
       }
 
@@ -368,7 +426,7 @@ fun ProviderDetailScreen(
         item(key = "indications") {
           SectionHeader(
             title = stringResource(R.string.provider_indications),
-            action = if (snapshot.indications.isNotEmpty()) {
+            action = if (indicationOptions.isNotEmpty()) {
               { TextButton(onClick = { editIndications = true }) { Text(stringResource(R.string.action_edit)) } }
             } else null,
           )
@@ -380,6 +438,7 @@ fun ProviderDetailScreen(
               GroupItem(index = i, count = linkedIndications.size, onClick = { onOpenIndication(indication.id) }) {
                 ListItem(
                   supportingContent = { Text(indicationSummary(LocalResources.current, indication, snapshot, snapshot.isArchived(indication))) },
+                  trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                   colors = groupListItemColors(),
                 ) { Text(indication.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
               }
@@ -389,7 +448,12 @@ fun ProviderDetailScreen(
       }
 
       item(key = "meds") {
-        SectionHeader(stringResource(R.string.provider_medications))
+        SectionHeader(
+          title = stringResource(R.string.provider_medications),
+          action = if (snapshot.medications.any { it.deletedAtEpochMillis == null }) {
+            { TextButton(onClick = { editMedications = true }) { Text(stringResource(R.string.action_edit)) } }
+          } else null,
+        )
         LinkedMedicationGroup(linkedMeds, emptyText = stringResource(R.string.provider_no_medications), onOpenMedication = onOpenMedication)
       }
     }
@@ -399,12 +463,28 @@ fun ProviderDetailScreen(
   if (editIndications) {
     ProviderIndicationsDialog(
       snapshot = snapshot,
-      initialSelection = linkedIndications.mapTo(HashSet()) { it.id },
+      initialSelection = linkedIndicationIds,
       onConfirm = {
         editIndications = false
         onSetIndications(it)
       },
       onDismiss = { editIndications = false },
+    )
+  }
+
+  if (editMedications) {
+    IndicationLinksDialog(
+      title = stringResource(R.string.provider_medications),
+      options = snapshot.medications
+        .filter { it.deletedAtEpochMillis == null }
+        .sortedBy { it.primaryName.lowercase() }
+        .map { LinkOption(it.id, it.primaryName, listOfNotNull(it.secondaryName, it.strength).joinToString(" · ")) },
+      initialSelection = linkedMeds.mapTo(HashSet()) { it.id },
+      onConfirm = {
+        editMedications = false
+        onSetMedications(it)
+      },
+      onDismiss = { editMedications = false },
     )
   }
 
@@ -435,28 +515,37 @@ private fun ProviderIndicationsDialog(
   onConfirm: (Set<String>) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  var selection by remember { mutableStateOf(initialSelection) }
+  var selectionList by rememberSaveable { mutableStateOf(initialSelection.toList()) }
+  val selection = selectionList.toSet()
   val resources = LocalResources.current
   val (past, current) = snapshot.indications.partition { snapshot.isArchived(it) }
+  val linkedPast = past.filter { it.id in initialSelection }.sortedBy { it.name.lowercase() }
   val sections = IndicationTimeline.sections(current) +
-    listOfNotNull(past.sortedBy { it.name.lowercase() }.takeIf { it.isNotEmpty() }?.let { R.string.label_past to it })
+    listOfNotNull(linkedPast.takeIf { it.isNotEmpty() }?.let { R.string.label_past to it })
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.provider_indications)) },
     text = {
       Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         sections.forEach { (title, group) ->
-          Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+          Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() },
+          )
           group.forEach { indication ->
             val checked = indication.id in selection
             Row(
               verticalAlignment = Alignment.CenterVertically,
               modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .toggleable(
                   value = checked,
                   role = Role.Checkbox,
-                  onValueChange = { selection = if (it) selection + indication.id else selection - indication.id },
+                  onValueChange = {
+                    selectionList = if (it) (selection + indication.id).toList() else (selection - indication.id).toList()
+                  },
                 )
                 .padding(vertical = 4.dp),
             ) {
@@ -525,9 +614,8 @@ internal fun LinkedMedicationGroup(
   }
 }
 
-internal fun android.content.Context.startActivityOrIgnore(intent: Intent) {
-  runCatching { startActivity(intent) }
-}
+internal fun android.content.Context.startActivityOrIgnore(intent: Intent): Boolean =
+  runCatching { startActivity(intent) }.isSuccess
 
 @Composable
 fun ProviderEditorScreen(
@@ -590,6 +678,10 @@ fun ProviderEditorScreen(
       onValueChange = { name = it },
       label = { Text(stringResource(R.string.field_name_required)) },
       singleLine = true,
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        imeAction = ImeAction.Next,
+      ),
       modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
@@ -598,6 +690,10 @@ fun ProviderEditorScreen(
       label = { Text(stringResource(R.string.field_specialty)) },
       placeholder = { Text(stringResource(R.string.field_specialty_hint)) },
       singleLine = true,
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        imeAction = ImeAction.Next,
+      ),
       modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
@@ -605,6 +701,10 @@ fun ProviderEditorScreen(
       onValueChange = { practice = it },
       label = { Text(stringResource(R.string.field_practice_or_hospital)) },
       singleLine = true,
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        imeAction = ImeAction.Next,
+      ),
       modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
@@ -612,7 +712,7 @@ fun ProviderEditorScreen(
       onValueChange = { phone = it },
       label = { Text(stringResource(R.string.field_phone)) },
       singleLine = true,
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
       modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
@@ -620,16 +720,19 @@ fun ProviderEditorScreen(
       onValueChange = { email = it },
       label = { Text(stringResource(R.string.field_email)) },
       singleLine = true,
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
       modifier = Modifier.fillMaxWidth(),
     )
+    val npiHint = NumberInput.npiValidationHint(npi)?.resolve(LocalResources.current.texts())
     OutlinedTextField(
       value = npi,
-      onValueChange = { npi = com.exaclast.regimen.ui.NumberInput.filterNpi(it) },
+      onValueChange = { npi = NumberInput.filterNpi(it) },
       label = { Text(stringResource(R.string.field_npi_optional)) },
       placeholder = { Text(stringResource(R.string.field_npi_hint)) },
+      isError = npiHint != null,
+      supportingText = npiHint?.let { msg -> { Text(msg) } },
       singleLine = true,
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
       modifier = Modifier.fillMaxWidth(),
     )
     GroupedColumn {
@@ -653,6 +756,7 @@ fun ProviderEditorScreen(
       label = stringResource(R.string.provider_care_ended),
       valueIso = endDate,
       onValueChange = { endDate = it },
+      isError = endBeforeStart,
       supportingText = if (endBeforeStart) stringResource(R.string.provider_ends_before_start) else null,
     )
     OutlinedTextField(
@@ -660,6 +764,7 @@ fun ProviderEditorScreen(
       onValueChange = { notes = it },
       label = { Text(stringResource(R.string.field_notes)) },
       minLines = 2,
+      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
       modifier = Modifier.fillMaxWidth(),
     )
   }

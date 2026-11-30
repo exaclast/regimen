@@ -466,6 +466,9 @@ class RegimenViewModel(application: Application) : AndroidViewModel(application)
   fun setProviderIndications(providerId: String, indicationIds: Set<String>) =
     repository.setProviderIndications(providerId, indicationIds)
 
+  fun setProviderMedications(providerId: String, medicationIds: Set<String>) =
+    repository.setProviderMedications(providerId, medicationIds)
+
   fun setIndicationProviders(indicationId: String, providerIds: Set<String>) =
     repository.setIndicationProviders(indicationId, providerIds)
 

@@ -76,6 +76,8 @@ fun SettingsScanningScreen(
   val coroutineScope = rememberCoroutineScope()
   var nanoStatus by remember { mutableStateOf<Int?>(null) }
   var nanoProgressMessage by remember { mutableStateOf<String?>(null) }
+  var nanoInitiating by remember { mutableStateOf(false) }
+  var nanoDownloadFailed by remember { mutableStateOf(false) }
   val initiatingMessage = stringResource(R.string.nano_initiating)
   val downloadFailedMessage = stringResource(R.string.nano_download_failed)
   val nanoTexts = LocalResources.current.texts()
@@ -126,18 +128,24 @@ fun SettingsScanningScreen(
           NanoAiCard(
             nanoStatus = nanoStatus,
             nanoProgressMessage = nanoProgressMessage,
+            isInitiating = nanoInitiating,
+            downloadFailed = nanoDownloadFailed,
             onDownloadClick = {
               coroutineScope.launch {
+                nanoInitiating = true
+                nanoDownloadFailed = false
                 nanoProgressMessage = initiatingMessage
                 DrugBarcodeScanner.startNanoDownload(
                   onProgress = { msg -> nanoProgressMessage = msg.resolve(nanoTexts) }
                 ).fold(
                   onSuccess = {
+                    nanoInitiating = false
                     nanoStatus = DrugBarcodeScanner.checkNanoStatus()
                   },
                   onFailure = { err ->
+                    nanoInitiating = false
+                    nanoDownloadFailed = true
                     nanoProgressMessage = err.userMessage(nanoTexts) ?: downloadFailedMessage
-                    DrugBarcodeScanner.openAiCoreSettings(context)
                   }
                 )
               }
@@ -203,6 +211,8 @@ fun PatientNameField(savedName: String, onSave: (String) -> Unit) {
 fun NanoAiCard(
   nanoStatus: Int?,
   nanoProgressMessage: String?,
+  isInitiating: Boolean = false,
+  downloadFailed: Boolean = false,
   onDownloadClick: () -> Unit,
   onSettingsClick: () -> Unit,
 ) {
@@ -214,9 +224,11 @@ fun NanoAiCard(
     FeatureStatus.UNAVAILABLE -> stringResource(R.string.nano_unsupported)
     else -> stringResource(R.string.nano_checking)
   }
-  val nanoActionLabel = when (nanoStatus) {
-    FeatureStatus.DOWNLOADING -> stringResource(R.string.nano_aicore_settings)
-    FeatureStatus.DOWNLOADABLE -> stringResource(R.string.nano_download)
+  val openSettingsOnTap = nanoStatus == FeatureStatus.DOWNLOADING ||
+    (nanoStatus == FeatureStatus.DOWNLOADABLE && downloadFailed)
+  val nanoActionLabel = when {
+    openSettingsOnTap -> stringResource(R.string.nano_aicore_settings)
+    nanoStatus == FeatureStatus.DOWNLOADABLE -> stringResource(R.string.nano_download)
     else -> null
   }
 
@@ -225,9 +237,10 @@ fun NanoAiCard(
     subtitle = nanoSubtitle,
     isGranted = isNanoReady,
     actionLabel = nanoActionLabel,
+    actionEnabled = !isInitiating,
     onActionClick = if (nanoActionLabel != null) {
       {
-        if (nanoStatus == FeatureStatus.DOWNLOADING) {
+        if (openSettingsOnTap) {
           onSettingsClick()
         } else if (nanoStatus == FeatureStatus.DOWNLOADABLE) {
           onDownloadClick()

@@ -91,7 +91,7 @@ fun RegimenApp(
   val context = LocalContext.current
   val resources = LocalResources.current
   val isDebugBuild = remember(context) {
-    (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 || context.packageName.endsWith(".debug")
+    (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 || context.packageName.endsWith(".dev")
   }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snapshot = uiState.snapshot
@@ -526,6 +526,7 @@ fun RegimenApp(
                 onOpenMedication = { navigator.navigate(Route.MedicationDetail(it)) },
                 onOpenIndication = { navigator.navigate(Route.IndicationDetail(it)) },
                 onSetIndications = { ids -> viewModel.setProviderIndications(key.id, ids) },
+                onSetMedications = { ids -> viewModel.setProviderMedications(key.id, ids) },
               )
             }
 
@@ -565,6 +566,7 @@ fun RegimenApp(
                 },
                 onOpenMedication = { navigator.navigate(Route.MedicationDetail(it)) },
                 onOpenProvider = { navigator.navigate(Route.ProviderDetail(it)) },
+                onOpenIndication = { navigator.navigate(Route.IndicationDetail(it)) },
                 onSetMedications = { ids -> viewModel.setIndicationMedications(key.id, ids) },
                 onSetProviders = { ids -> viewModel.setIndicationProviders(key.id, ids) },
                 onHadAgain = { navigator.navigate(Route.IndicationEditor(copyFromId = key.id)) },
@@ -600,6 +602,9 @@ fun RegimenApp(
 
             entry<Route.Settings> {
               SettingsScreen(
+                settings = settings,
+                backupKeyLost = backupKeyLost,
+                autoBackupStatus = autoBackupStatus,
                 showDiagnostics = isDebugBuild,
                 onNavigateReminders = { navigator.navigate(Route.SettingsReminders) },
                 onNavigateMedications = { navigator.navigate(Route.SettingsMedications) },

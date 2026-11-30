@@ -17,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.exaclast.regimen.R
 import com.exaclast.regimen.domain.Adjustments
@@ -151,15 +153,24 @@ fun AdjustmentEditorScreen(
     OutlinedTextField(
       value = strength,
       onValueChange = { strength = it },
-      label = { Text(stringResource(R.string.adjust_strength_now, before.strength)) },
+      label = {
+        Text(
+          if (before.strength.isBlank()) {
+            stringResource(R.string.editor_strength_short)
+          } else {
+            stringResource(R.string.adjust_strength_now, before.strength)
+          },
+        )
+      },
       singleLine = true,
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
       modifier = Modifier.fillMaxWidth(),
     )
     if (medication is Medication) {
       OutlinedTextField(
         value = ndcText,
         onValueChange = { ndcText = NumberInput.filterNdc(it) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
         label = { Text(stringResource(R.string.adjust_ndc_label)) },
         placeholder = {
           Text(if (clearsNdc) stringResource(R.string.adjust_ndc_blank) else before.ndc11OrNull.orEmpty().ifEmpty { stringResource(R.string.value_none) })
@@ -201,6 +212,7 @@ fun AdjustmentEditorScreen(
       label = { Text(stringResource(R.string.field_note)) },
       placeholder = { Text(stringResource(R.string.adjust_note_hint)) },
       minLines = 2,
+      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
       modifier = Modifier.fillMaxWidth(),
     )
 

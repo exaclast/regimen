@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,7 +37,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -101,7 +105,7 @@ fun SettingsBackupScreen(
     val enableOnPick = pickingFolderToEnable
     pickingFolderToEnable = false
     if (uri != null) {
-      if (enableOnPick || !autoBackupStatus.enabled || autoBackupStatus.treeUri == null) {
+      if (enableOnPick) {
         onEnableAutoBackupWithFolder(uri)
       } else {
         onSetAutoBackupFolder(uri)
@@ -284,7 +288,7 @@ fun SettingsBackupScreen(
           }
           if (showConfigRows) {
             GroupItem(1, rowCount, onClick = {
-              pickingFolderToEnable = !autoBackupStatus.enabled
+              pickingFolderToEnable = false
               folderPickerLauncher.launch(null)
             }) {
               ListItem(
@@ -339,6 +343,7 @@ fun SettingsBackupScreen(
               val lastKept = autoBackupStatus.lastKeptCount
               val statusText = when {
                 autoBackupBusy -> stringResource(R.string.auto_backup_running)
+                !canRunNow -> stringResource(R.string.auto_backup_now_disabled_hint)
                 lastSuccess != null && lastKept != null -> pluralStringResource(
                   R.plurals.auto_backup_status,
                   lastKept,
@@ -347,6 +352,7 @@ fun SettingsBackupScreen(
                 )
                 else -> stringResource(R.string.auto_backup_never)
               }
+              val runNowEnabled = canRunNow && !autoBackupBusy
               ListItem(
                 supportingContent = { Text(statusText) },
                 trailingContent = if (autoBackupBusy) {
@@ -355,6 +361,7 @@ fun SettingsBackupScreen(
                   null
                 },
                 colors = groupListItemColors(),
+                modifier = Modifier.alpha(if (runNowEnabled) 1f else 0.38f),
               ) { Text(stringResource(R.string.auto_backup_now)) }
             }
           }
@@ -379,7 +386,7 @@ fun SettingsBackupScreen(
             AutoBackupError.PERMISSION_LOST,
             AutoBackupError.FOLDER_MISSING,
             -> ({
-              pickingFolderToEnable = true
+              pickingFolderToEnable = autoBackupStatus.enabled
               folderPickerLauncher.launch(null)
             })
             else -> null
@@ -393,12 +400,22 @@ fun SettingsBackupScreen(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
               ) {
-                Text(
-                  text = stringResource(resId),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onErrorContainer,
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
                   modifier = Modifier.padding(12.dp),
-                )
+                ) {
+                  Text(
+                    text = stringResource(resId),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f),
+                  )
+                  Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                  )
+                }
               }
             } else {
               Text(

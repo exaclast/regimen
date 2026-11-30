@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -94,6 +95,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -255,13 +257,16 @@ internal fun CollapsibleFormSection(
   title: String,
   subtitle: String? = null,
   initiallyExpanded: Boolean = false,
+  hasError: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+  val collapsedError = hasError && !expanded
 
   Surface(
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border = if (collapsedError) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else null,
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -278,15 +283,24 @@ internal fun CollapsibleFormSection(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (collapsedError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
           )
           if (!subtitle.isNullOrBlank()) {
             Text(
               text = subtitle,
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = if (collapsedError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
+        }
+        if (collapsedError) {
+          Icon(
+            imageVector = Icons.Default.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(end = 6.dp).size(18.dp),
+          )
         }
         Icon(
           imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -316,29 +330,40 @@ internal fun IndicationSelectorSection(
   selectedIds: List<String>,
   onSelectionChange: (List<String>) -> Unit,
 ) {
-  Text(stringResource(R.string.indications_title), style = MaterialTheme.typography.titleSmall)
-  IndicationTimeline.sections(indications).forEach { (title, group) ->
-    Text(
-      stringResource(title),
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      group.forEach { indication ->
-        val selected = indication.id in selectedIds
-        FilterChip(
-          selected = selected,
-          onClick = {
-            onSelectionChange(if (selected) selectedIds - indication.id else selectedIds + indication.id)
-          },
-          label = { Text(indication.name) },
-          leadingIcon = if (selected) {
-            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-          } else null,
-        )
+  val selectedNames = indications.filter { it.id in selectedIds }.map { it.name }
+  val summary = when {
+    selectedNames.isEmpty() -> stringResource(R.string.editor_none_selected)
+    selectedNames.size <= 2 -> selectedNames.joinToString(" • ")
+    else -> pluralStringResource(R.plurals.indication_count, selectedNames.size, selectedNames.size)
+  }
+  CollapsibleFormSection(
+    title = stringResource(R.string.indications_title),
+    subtitle = summary,
+    initiallyExpanded = selectedIds.isNotEmpty(),
+  ) {
+    IndicationTimeline.sections(indications).forEach { (title, group) ->
+      Text(
+        stringResource(title),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        group.forEach { indication ->
+          val selected = indication.id in selectedIds
+          FilterChip(
+            selected = selected,
+            onClick = {
+              onSelectionChange(if (selected) selectedIds - indication.id else selectedIds + indication.id)
+            },
+            label = { Text(indication.name) },
+            leadingIcon = if (selected) {
+              { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            } else null,
+          )
+        }
       }
     }
   }
@@ -369,6 +394,7 @@ internal fun SitesEditorSection(
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { heading() },
       )
       AdaptiveSingleChoiceRow(
         options = SiteMode.entries,
@@ -430,7 +456,7 @@ internal fun SitesEditorSection(
                   },
                   enabled = idx > 0,
                 ) {
-                  Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.editor_move_up), modifier = Modifier.size(18.dp))
+                  Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.editor_move_up, site), modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                   onClick = {
@@ -442,7 +468,7 @@ internal fun SitesEditorSection(
                   },
                   enabled = idx < sites.lastIndex,
                 ) {
-                  Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.editor_move_down), modifier = Modifier.size(18.dp))
+                  Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.editor_move_down, site), modifier = Modifier.size(18.dp))
                 }
               }
               IconButton(
@@ -451,7 +477,7 @@ internal fun SitesEditorSection(
                   onSitesChanged()
                 },
               ) {
-                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.editor_remove_site), modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.editor_remove_site, site), modifier = Modifier.size(18.dp))
               }
             }
           }
@@ -510,12 +536,17 @@ internal fun PacingEditorSection(
   val pacingSummary = listOfNotNull(
     minIntervalHoursText.takeIf { it.isNotBlank() }?.let { stringResource(R.string.editor_summary_interval, it) },
     maxDailyDosesText.takeIf { it.isNotBlank() }?.let { stringResource(R.string.editor_summary_max_doses, it) },
+    maxDailyAmountText.takeIf { it.isNotBlank() }?.let {
+      stringResource(R.string.editor_summary_max_amount, it, defaultDoseUnit.symbol)
+    },
   ).joinToString(" • ").ifEmpty { stringResource(R.string.editor_pacing_summary_empty) }
+  val pacingError = !minIntervalCheck.isValid || !maxDailyDosesCheck.isValid || !maxDailyAmountCheck.isValid
 
   CollapsibleFormSection(
     title = stringResource(R.string.editor_pacing_title),
     subtitle = pacingSummary,
     initiallyExpanded = initiallyExpanded,
+    hasError = pacingError,
   ) {
     AdaptiveFieldPair(
       first = { m ->
@@ -925,7 +956,12 @@ fun MedicationEditorScreen(
   val maxDailyDosesCheck = checkOptionalPositiveDecimal(maxDailyDosesText)
   val maxDailyAmountCheck = checkOptionalPositiveDecimal(maxDailyAmountText)
 
+  var formulaTouched by rememberSaveable { mutableStateOf(initialMedication != null) }
+  var strengthTouched by rememberSaveable { mutableStateOf(initialMedication != null) }
+
   val invalidFieldLabels = buildList {
+    if (formulaName.isBlank()) add(stringResource(R.string.editor_formula_name_short))
+    if (strength.isBlank()) add(stringResource(R.string.editor_strength_short))
     if (!doseCheck.isValid) add(stringResource(R.string.editor_default_dose))
     if (form.isInjectable) {
       val pen = form.isPrefilledInjector
@@ -1223,15 +1259,30 @@ fun MedicationEditorScreen(
             label = { Text(stringResource(R.string.editor_brand_name)) },
             placeholder = { Text(stringResource(R.string.editor_brand_name_hint)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+              capitalization = KeyboardCapitalization.Words,
+              imeAction = ImeAction.Next,
+            ),
             modifier = Modifier.fillMaxWidth(),
           )
 
           OutlinedTextField(
             value = formulaName,
-            onValueChange = { formulaName = it },
+            onValueChange = {
+              formulaName = it
+              formulaTouched = true
+            },
             label = { Text(stringResource(R.string.editor_formula_name)) },
             placeholder = { Text(stringResource(R.string.editor_formula_name_hint)) },
+            isError = formulaTouched && formulaName.isBlank(),
+            supportingText = if (formulaTouched && formulaName.isBlank()) {
+              { Text(stringResource(R.string.check_required)) }
+            } else null,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(
+              capitalization = KeyboardCapitalization.Words,
+              imeAction = ImeAction.Next,
+            ),
             modifier = Modifier.fillMaxWidth(),
           )
 
@@ -1240,10 +1291,18 @@ fun MedicationEditorScreen(
             first = { fieldModifier ->
               OutlinedTextField(
                 value = strength,
-                onValueChange = { strength = it },
+                onValueChange = {
+                  strength = it
+                  strengthTouched = true
+                },
                 label = { Text(stringResource(R.string.editor_strength)) },
                 placeholder = { Text(stringResource(R.string.editor_strength_hint)) },
+                isError = strengthTouched && strength.isBlank(),
+                supportingText = if (strengthTouched && strength.isBlank()) {
+                  { Text(stringResource(R.string.check_required)) }
+                } else null,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = fieldModifier,
               )
             },
@@ -1340,6 +1399,7 @@ fun MedicationEditorScreen(
                   style = MaterialTheme.typography.titleSmall,
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.semantics { heading() },
                 )
 
                 DropdownSelectorField(
@@ -1413,6 +1473,10 @@ fun MedicationEditorScreen(
                           label = { Text(stringResource(R.string.editor_what_kind)) },
                           placeholder = { Text(stringResource(R.string.editor_what_kind_hint)) },
                           singleLine = true,
+                          keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Next,
+                          ),
                           modifier = m,
                         )
                       },
@@ -1542,6 +1606,7 @@ fun MedicationEditorScreen(
             title = stringResource(R.string.editor_optional_title),
             subtitle = optionalSummary,
             initiallyExpanded = hasInitialOptionalDetails,
+            hasError = ndcErrorText != null,
           ) {
             OutlinedTextField(
               value = ndc11,
@@ -1599,6 +1664,10 @@ fun MedicationEditorScreen(
               onValueChange = { manufacturer = it },
               label = { Text(stringResource(R.string.med_manufacturer)) },
               singleLine = true,
+              keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Next,
+              ),
               modifier = Modifier.fillMaxWidth(),
             )
 
@@ -1630,6 +1699,10 @@ fun MedicationEditorScreen(
               label = { Text(stringResource(R.string.editor_indication_notes)) },
               placeholder = { Text(stringResource(R.string.editor_indication_notes_hint)) },
               singleLine = true,
+              keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Next,
+              ),
               modifier = Modifier.fillMaxWidth(),
             )
 
@@ -1637,6 +1710,7 @@ fun MedicationEditorScreen(
               value = notes,
               onValueChange = { notes = it },
               label = { Text(stringResource(R.string.editor_instructions)) },
+              keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               modifier = Modifier.fillMaxWidth(),
             )
           }
@@ -1977,17 +2051,7 @@ fun SpecificDatesPicker(
               Box(
                 modifier = Modifier
                   .weight(1f)
-                  .aspectRatio(1f)
-                  .heightIn(min = 40.dp)
-                  .padding(2.dp)
-                  .clip(CircleShape)
-                  .background(
-                    when {
-                      isSelected -> MaterialTheme.colorScheme.primary
-                      isToday -> MaterialTheme.colorScheme.surfaceVariant
-                      else -> Color.Transparent
-                    }
-                  )
+                  .heightIn(min = 48.dp)
                   .toggleable(
                     value = isSelected,
                     role = Role.Checkbox,
@@ -2002,17 +2066,31 @@ fun SpecificDatesPicker(
                   .semantics { contentDescription = fullDateDescription },
                 contentAlignment = Alignment.Center,
               ) {
-                Text(
-                  text = dayNum.toString(),
-                  style = MaterialTheme.typography.bodyMedium,
-                  fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                  color = when {
-                    isSelected -> MaterialTheme.colorScheme.onPrimary
-                    isToday -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurface
-                  },
-                  modifier = Modifier.clearAndSetSemantics {},
-                )
+                Box(
+                  modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(
+                      when {
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        isToday -> MaterialTheme.colorScheme.surfaceVariant
+                        else -> Color.Transparent
+                      },
+                    ),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = dayNum.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                    color = when {
+                      isSelected -> MaterialTheme.colorScheme.onPrimary
+                      isToday -> MaterialTheme.colorScheme.primary
+                      else -> MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.clearAndSetSemantics {},
+                  )
+                }
               }
             } else {
               Spacer(modifier = Modifier.weight(1f))
@@ -2223,12 +2301,19 @@ fun ScheduleEditorScreen(
   } else {
     null
   }
-  val canSave = doseCheck.isValid &&
-    (!usesInterval || intervalCheck.isValid) &&
-    (!usesDateRange || (startError == null && endError == null && boundaryError == null)) &&
-    bucketError == null &&
-    daysError == null &&
-    specificDatesError == null
+  val invalidFieldLabels = buildList {
+    if (!doseCheck.isValid) add(stringResource(R.string.schedule_dose))
+    if (usesInterval && !intervalCheck.isValid) add(stringResource(R.string.schedule_every_days))
+    if (usesDateRange) {
+      if (startError != null) add(stringResource(R.string.schedule_start_date))
+      if (endError != null) add(stringResource(R.string.indication_end_date))
+      if (boundaryError != null) add(stringResource(R.string.schedule_first_last_day))
+    }
+    if (bucketError != null) add(stringResource(R.string.settings_windows))
+    if (daysError != null) add(stringResource(R.string.schedule_days))
+    if (specificDatesError != null) add(stringResource(R.string.schedule_dates))
+  }
+  val canSave = invalidFieldLabels.isEmpty()
 
   fun save() {
     // Save is disabled unless every check is valid, so these are the user's exact values.
@@ -2282,6 +2367,18 @@ fun ScheduleEditorScreen(
     onSave = { save() },
     saveEnabled = canSave,
     hasUnsavedChanges = hasUnsavedChanges,
+    banner = if (invalidFieldLabels.isNotEmpty()) {
+      {
+        Text(
+          text = stringResource(R.string.editor_fix_to_save, invalidFieldLabels.joinToString(", ")),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.error,
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+      }
+    } else {
+      null
+    },
   ) {
     Text(
       text = medication.primaryName,
@@ -2350,6 +2447,7 @@ fun ScheduleEditorScreen(
             valueIso = startDateIso,
             onValueChange = { startDateIso = it },
             allowClear = false,
+            isError = startError != null,
             supportingText = startError ?: if (usesInterval) stringResource(R.string.schedule_first_dose_cycle) else null,
             modifier = fieldModifier,
           )
@@ -2359,6 +2457,7 @@ fun ScheduleEditorScreen(
             label = stringResource(R.string.indication_end_date),
             valueIso = endDateIso,
             onValueChange = { endDateIso = it },
+            isError = endError != null,
             supportingText = endError ?: stringResource(if (endDateIso.isBlank()) R.string.value_ongoing else R.string.schedule_last_day_inclusive),
             modifier = fieldModifier,
           )
@@ -2367,7 +2466,11 @@ fun ScheduleEditorScreen(
     }
 
     if (frequencyType == ScheduleFrequencyType.DAYS_OF_WEEK) {
-      Text(stringResource(R.string.schedule_days), style = MaterialTheme.typography.titleSmall)
+      Text(
+        stringResource(R.string.schedule_days),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
+      )
       val locale = LocalConfiguration.current.locales[0]
       val dayNames = (1..7).map { it to DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, locale) }
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2384,7 +2487,11 @@ fun ScheduleEditorScreen(
     }
 
     if (frequencyType == ScheduleFrequencyType.SPECIFIC_DATES) {
-      Text(stringResource(R.string.schedule_dates), style = MaterialTheme.typography.titleSmall)
+      Text(
+        stringResource(R.string.schedule_dates),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
+      )
       SpecificDatesPicker(
         selectedDates = selectedSpecificDates,
         modifier = Modifier.fillMaxWidth(),
@@ -2393,7 +2500,11 @@ fun ScheduleEditorScreen(
     }
 
     if (frequencyType != ScheduleFrequencyType.AS_NEEDED) {
-      Text(stringResource(R.string.settings_windows), style = MaterialTheme.typography.titleSmall)
+      Text(
+        stringResource(R.string.settings_windows),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
+      )
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         orderedBuckets.forEach { b ->
           val isSelected = selectedBucketIds.contains(b.id)
@@ -2409,7 +2520,11 @@ fun ScheduleEditorScreen(
     }
 
     if (showBoundaryWindows && firstWindow != null && lastWindow != null) {
-      Text(stringResource(R.string.schedule_first_last_day), style = MaterialTheme.typography.titleSmall)
+      Text(
+        stringResource(R.string.schedule_first_last_day),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
+      )
       Text(
         stringResource(R.string.schedule_first_last_help),
         style = MaterialTheme.typography.bodySmall,

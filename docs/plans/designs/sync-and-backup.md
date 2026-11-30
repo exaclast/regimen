@@ -33,7 +33,7 @@ Goal: hands-off encrypted backups to a folder the user picks, so data survives a
 ## Google Drive sync (T-102)
 
 - **Setup (user side):** a Google Cloud project with an Android OAuth client (package plus debug and release SHA-1s; a
-  `.debug` id from T-086 needs its own client). Scope `drive.appdata` (hidden app folder, non-sensitive). A desktop or web
+  `.dev` id from T-086, renamed from `.debug`, needs its own client). Scope `drive.appdata` (hidden app folder, non-sensitive). A desktop or web
   viewer would be another client in the same project.
 - **Auth:** Identity Services `AuthorizationClient` with `drive.appdata`; Drive REST v3 over HTTP. Avoid the heavy Drive
   client library if possible.

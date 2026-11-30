@@ -601,8 +601,9 @@ object DoseNotificationManager {
    * - WINDOW_END_ALARM: "… overdue". With [alert] it rings insistently and carries a full-screen
    *   intent to the alarm screen.
    *
-   * Actions apply to exactly the listed doses. A dose over its pacing limit says so and Take leaves
-   * it out; logging it anyway happens in the app, which explains the limit first. Swiping the
+   * Actions apply to exactly the listed doses. A dose over its pacing limit says so and single-tap
+   * Take leaves it out; taking it anyway remains available with confirmation (showing "Take anyway…"
+   * when all doses are limited, or "Open" alongside "Take N ready" when mixed). Swiping the
    * notification away snoozes them for the snooze length; left alone, repeat reminders re-alert.
    * With [alert] false the post is silent.
    */
@@ -648,7 +649,7 @@ object DoseNotificationManager {
     val countText = context.resources.getQuantityString(R.plurals.notif_doses_due, items.size, items.size)
 
     val lines = windowBodyLines(context.resources.texts(), items)
-    // A single limited dose leads with the limit: it's why there's no Take button.
+    // A single limited dose leads with the limit: it's why single-tap Take requires confirmation.
     val collapsedText = if (single) lines.last() else items.joinToString(", ") { it.medication.primaryName }
 
     val contentPendingIntent = if (isAlarm) {
@@ -731,7 +732,8 @@ object DoseNotificationManager {
       )
     }
     if (readyKeys.size < keys.size) {
-      builder.addAction(android.R.drawable.ic_menu_view, context.getString(R.string.notif_open), contentPendingIntent)
+      val overrideLabel = if (readyKeys.isEmpty()) R.string.take_anyway_ellipsis else R.string.notif_open
+      builder.addAction(android.R.drawable.ic_menu_view, context.getString(overrideLabel), contentPendingIntent)
     }
     // Skipping several doses from the shade (no undo there) is too easy to do by accident.
     if (single) {

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.exaclast.regimen.R
 import com.exaclast.regimen.domain.WindowDeletion
@@ -153,6 +159,10 @@ fun DoseWindowEditorScreen(
       onValueChange = { name = it },
       label = { Text(stringResource(R.string.field_name_required)) },
       singleLine = true,
+      keyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Words,
+        imeAction = ImeAction.Done,
+      ),
       modifier = Modifier.fillMaxWidth(),
     )
     if (initialBucket == null) {
@@ -197,10 +207,17 @@ fun DoseWindowEditorScreen(
       },
     )
     Text(
-      text = timeError ?: if (crossesMidnight) stringResource(R.string.window_ends_next_morning, durationText) else durationText,
+      text = timeError ?: if (crossesMidnight) stringResource(R.string.window_ends_next_day, durationText) else durationText,
       style = MaterialTheme.typography.bodyMedium,
       color = if (timeError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (timeError == null && durationMinutes > 12 * 60) {
+      Text(
+        text = stringResource(R.string.window_long_duration_warning),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+      )
+    }
     GroupedColumn {
       GroupItem(0, 2) {
         SwitchRow(
@@ -214,7 +231,12 @@ fun DoseWindowEditorScreen(
       GroupItem(1, 2) {
         SwitchRow(
           title = stringResource(R.string.window_alarm_switch),
-          subtitle = if (!globalAlarmsEnabled) stringResource(R.string.window_alarms_off_in_settings) else null,
+          subtitle = when {
+            !globalNotificationsEnabled -> stringResource(R.string.window_reminders_off_in_settings)
+            !globalAlarmsEnabled -> stringResource(R.string.window_alarms_off_in_settings)
+            !notifEnabled -> stringResource(R.string.window_alarm_requires_reminder)
+            else -> null
+          },
           checked = alarmAtEnd,
           enabled = globalNotificationsEnabled && globalAlarmsEnabled && notifEnabled,
           onCheckedChange = { alarmAtEnd = it },
@@ -287,6 +309,7 @@ private fun DeleteWindowDialog(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
               .fillMaxWidth()
+              .heightIn(min = 48.dp)
               .selectable(selected = other.id == targetId, role = Role.RadioButton, onClick = { targetId = other.id })
               .padding(vertical = 4.dp),
           ) {
@@ -295,7 +318,11 @@ private fun DeleteWindowDialog(
             Text(stringResource(R.string.window_name_time, other.name, other.formattedTime()), style = MaterialTheme.typography.bodyLarge)
           }
         }
-        Text(stringResource(R.string.window_delete_what_changes), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+        Text(
+          stringResource(R.string.window_delete_what_changes),
+          style = MaterialTheme.typography.titleSmall,
+          modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+        )
         changes.forEach { change ->
           val name = medications.find { it.id == change.before.medicationId }?.primaryName ?: stringResource(R.string.label_medication)
           val before = ScheduleText.windows(change.before, allWindows)

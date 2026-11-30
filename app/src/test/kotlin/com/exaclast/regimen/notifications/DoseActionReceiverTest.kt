@@ -341,4 +341,123 @@ class DoseActionReceiverTest {
 
     assertTrue(shadowAlarms.scheduledAlarms.isNotEmpty())
   }
+
+  @Test
+  fun postWindowNotification_singleBlockedDoseShowsTakeAnywayAndSkipActions() {
+    val todayIso = LocalDate.now().toString()
+    val blockedMed = Medication(
+      id = "med_single_blocked",
+      formulaName = "Med Blocked",
+      strength = "10 mg",
+      maxDailyDoses = 1.0,
+    )
+    val sched = MedicationSchedule(
+      id = "s_single_blocked",
+      medicationId = blockedMed.id,
+      bucketIds = listOf(TimeOfDayBucket.BUCKET_MORNING),
+      startDateIso = todayIso,
+      createdAtEpochMillis = 1L,
+    )
+    val bucket = TimeOfDayBucket(id = TimeOfDayBucket.BUCKET_MORNING, name = "Morning")
+    val item = com.exaclast.regimen.domain.ScheduledDoseItem(
+      key = "${sched.id}_${bucket.id}_$todayIso",
+      medication = blockedMed,
+      schedule = sched,
+      bucket = bucket,
+      dateIso = todayIso,
+      existingLog = null,
+      suggestedSite = null,
+      lastSiteUsed = null,
+      pacing = com.exaclast.regimen.domain.PacingEvaluation(
+        canTakeNow = false,
+        isIntervalWarning = false,
+        isDailyLimitReached = true,
+        dosesTakenToday = 1,
+        maxDailyDoses = 1.0,
+      ),
+      indications = emptyList(),
+      prescriber = null,
+    )
+
+    val nm = app.getSystemService(NotificationManager::class.java)
+    nm.cancelAll()
+    val posted = DoseNotificationManager.postWindowNotification(
+      context = app,
+      bucket = bucket,
+      dateIso = todayIso,
+      items = listOf(item),
+      stage = DoseNotificationStage.WINDOW_START_PERSISTENT,
+      settings = AppSettings(notificationsEnabled = true),
+      alert = false,
+    )
+    assertTrue(posted)
+    val actions = Shadows.shadowOf(nm).allNotifications.single().actions.map { it.title.toString() }
+    assertEquals(listOf("Take anyway…", "Skip"), actions)
+  }
+
+  @Test
+  fun postWindowNotification_mixedReadyAndBlockedShowsTakeReadyAndOpenActions() {
+    val todayIso = LocalDate.now().toString()
+    val bucket = TimeOfDayBucket(id = TimeOfDayBucket.BUCKET_MORNING, name = "Morning")
+    val readyMed = Medication(id = "med_mix_ready", formulaName = "Med Ready", strength = "10 mg")
+    val readySched = MedicationSchedule(
+      id = "s_mix_ready",
+      medicationId = readyMed.id,
+      bucketIds = listOf(bucket.id),
+      startDateIso = todayIso,
+      createdAtEpochMillis = 1L,
+    )
+    val blockedMed = Medication(id = "med_mix_blocked", formulaName = "Med Blocked", strength = "20 mg", maxDailyDoses = 1.0)
+    val blockedSched = MedicationSchedule(
+      id = "s_mix_blocked",
+      medicationId = blockedMed.id,
+      bucketIds = listOf(bucket.id),
+      startDateIso = todayIso,
+      createdAtEpochMillis = 2L,
+    )
+    val readyItem = com.exaclast.regimen.domain.ScheduledDoseItem(
+      key = "${readySched.id}_${bucket.id}_$todayIso",
+      medication = readyMed,
+      schedule = readySched,
+      bucket = bucket,
+      dateIso = todayIso,
+      existingLog = null,
+      suggestedSite = null,
+      lastSiteUsed = null,
+      pacing = com.exaclast.regimen.domain.PacingEvaluation(
+        canTakeNow = true,
+        isIntervalWarning = false,
+        isDailyLimitReached = false,
+      ),
+      indications = emptyList(),
+      prescriber = null,
+    )
+    val blockedItem = readyItem.copy(
+      key = "${blockedSched.id}_${bucket.id}_$todayIso",
+      medication = blockedMed,
+      schedule = blockedSched,
+      pacing = com.exaclast.regimen.domain.PacingEvaluation(
+        canTakeNow = false,
+        isIntervalWarning = false,
+        isDailyLimitReached = true,
+        dosesTakenToday = 1,
+        maxDailyDoses = 1.0,
+      ),
+    )
+
+    val nm = app.getSystemService(NotificationManager::class.java)
+    nm.cancelAll()
+    val posted = DoseNotificationManager.postWindowNotification(
+      context = app,
+      bucket = bucket,
+      dateIso = todayIso,
+      items = listOf(readyItem, blockedItem),
+      stage = DoseNotificationStage.WINDOW_START_PERSISTENT,
+      settings = AppSettings(notificationsEnabled = true),
+      alert = false,
+    )
+    assertTrue(posted)
+    val actions = Shadows.shadowOf(nm).allNotifications.single().actions.map { it.title.toString() }
+    assertEquals(listOf("Take 1 ready", "Open"), actions)
+  }
 }

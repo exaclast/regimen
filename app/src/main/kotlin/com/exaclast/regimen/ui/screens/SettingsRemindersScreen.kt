@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -103,7 +104,7 @@ fun SettingsRemindersScreen(
             )
           }
           GroupItem(2, 5) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.dp).alpha(if (settings.notificationsEnabled) 1f else 0.38f)) {
               Text(stringResource(R.string.settings_snooze_title), style = MaterialTheme.typography.bodyLarge)
               Text(
                 stringResource(R.string.settings_snooze_help),
@@ -115,13 +116,14 @@ fun SettingsRemindersScreen(
               AdaptiveSingleChoiceRow(
                 options = presets,
                 selected = settings.snoozeMinutes,
+                enabled = settings.notificationsEnabled,
                 onSelect = { onSaveSettings(settings.copy(snoozeMinutes = it)) },
                 label = { stringResource(R.string.settings_minutes_short, it) },
               )
             }
           }
           GroupItem(3, 5) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.dp).alpha(if (settings.notificationsEnabled) 1f else 0.38f)) {
               Text(stringResource(R.string.settings_repeat_title), style = MaterialTheme.typography.bodyLarge)
               Text(
                 stringResource(R.string.settings_repeat_help),
@@ -133,8 +135,9 @@ fun SettingsRemindersScreen(
               AdaptiveSingleChoiceRow(
                 options = repeatPresets,
                 selected = settings.reminderRepeatMinutes,
+                enabled = settings.notificationsEnabled,
                 onSelect = { onSaveSettings(settings.copy(reminderRepeatMinutes = it)) },
-                label = { if (it == 0) stringResource(R.string.value_off) else stringResource(R.string.settings_minutes_tiny, it) },
+                label = { if (it == 0) stringResource(R.string.value_off) else stringResource(R.string.settings_minutes_short, it) },
               )
             }
           }

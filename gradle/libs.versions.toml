@@ -1,11 +1,11 @@
 [versions]
-androidGradlePlugin = "9.5.1"
+androidGradlePlugin = "9.5.3"
 androidxCore = "1.19.1"
-androidxLifecycle = "2.11.0"
+androidxLifecycle = "2.11.1"
 androidxActivity = "1.13.0"
 androidxDocumentfile = "1.1.0"
 androidxWork = "2.12.0"
-androidxComposeBom = "2026.09.00"
+androidxComposeBom = "2026.11.01"
 androidxTest = "1.7.0"
 androidxTestExt = "1.3.0"
 androidxTestRunner = "1.7.0"
@@ -15,12 +15,12 @@ coroutines = "1.11.0"
 junit = "4.13.2"
 kotlin = "2.4.21"
 kotlinxSerialization = "1.13.0"
-nav3Core = "1.2.1"
-# Pinned above the Compose BOM (which maps to 1.4.0) for Material 3 Expressive APIs (1.5.0 stable not yet released).
-material3 = "1.5.0-rc01"
+nav3Core = "1.2.2"
+# Pinned above the Compose BOM (which maps to 1.4.0) for Material 3 Expressive APIs.
+material3 = "1.5.0"
 mlkitGenaiPrompt = "1.0.0-beta5"
 mlkitTextRecognition = "16.0.1"
-robolectric = "4.18"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }

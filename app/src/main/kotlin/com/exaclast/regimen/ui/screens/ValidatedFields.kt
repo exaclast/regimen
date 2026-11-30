@@ -25,6 +25,7 @@ internal fun ValidatedNumberField(
   modifier: Modifier = Modifier,
   placeholder: (@Composable () -> Unit)? = null,
   keyboardType: KeyboardType = KeyboardType.Decimal,
+  imeAction: ImeAction = ImeAction.Next,
   singleLine: Boolean = true,
 ) {
   val error = check.errorMessage?.resolve(LocalResources.current.texts())
@@ -36,7 +37,7 @@ internal fun ValidatedNumberField(
     singleLine = singleLine,
     isError = error != null,
     supportingText = error?.let { msg -> { Text(msg) } },
-    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
     modifier = modifier,
   )
 }

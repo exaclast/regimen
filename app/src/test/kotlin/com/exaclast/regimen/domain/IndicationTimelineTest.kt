@@ -174,9 +174,10 @@ class IndicationTimelineTest {
 
   @Test
   fun recurrenceStartsANewActiveEpisodeWithSameProviders() {
-    val past = sinusitis.copy(status = IndicationStatus.RESOLVED, endDateIso = "2026-06-10", providerIds = listOf("p1"))
+    val past = sinusitis.copy(status = IndicationStatus.RESOLVED, endDateIso = "2026-06-10", providerIds = listOf("p1"), icd10 = "J01.90")
     val again = IndicationTimeline.recurrence(past, today)
     assertEquals("Sinusitis", again.name)
+    assertEquals("J01.90", again.icd10)
     assertEquals(IndicationStatus.ACTIVE, again.status)
     assertEquals("2026-11-06", again.diagnosedDateIso)
     assertNull(again.endDateIso)

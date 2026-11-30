@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Place
@@ -162,7 +163,8 @@ fun MedicationDetailScreen(
   var timeChoiceExtra by rememberSaveable { mutableStateOf(false) }
   var timeChoiceOther by rememberSaveable { mutableStateOf(false) }
   val warning = pacing.warning()
-  val texts = LocalResources.current.texts()
+  val screenResources = LocalResources.current
+  val texts = screenResources.texts()
 
   // A dose logged at another time is paced against that time, not now.
   fun pacingFor(takenAtMillis: Long?) = if (takenAtMillis == null) {
@@ -412,7 +414,7 @@ fun MedicationDetailScreen(
             GroupItem(index = 0, count = 1) {
               ListItem(
                 supportingContent = {
-                  Text(stringResource(R.string.med_no_changes_help))
+                  Text(stringResource(if (medication.isSupplement) R.string.supp_no_changes_help else R.string.med_no_changes_help))
                 },
                 colors = groupListItemColors(),
               ) { Text(stringResource(R.string.med_no_changes)) }
@@ -513,19 +515,25 @@ fun MedicationDetailScreen(
         }
       }
 
-      item(key = "limits") {
-        SectionHeader(stringResource(R.string.med_pacing_limits))
-        val res = LocalResources.current
-        val none = stringResource(R.string.value_none)
-        val rows = listOf(
-          stringResource(R.string.med_min_interval) to
-            (medication.minIntervalMinutes?.let { DoseEngine.formatDurationMinutes(it) } ?: none),
-          stringResource(R.string.med_daily_dose_limit) to (medication.maxDailyDoses?.let { doseCount(res, it) } ?: none),
-          stringResource(R.string.med_daily_amount_limit) to
-            (medication.maxDailyAmount?.let { "${formatNum(it)} ${medication.defaultDoseUnit.symbol}" } ?: none),
-        )
-        GroupedColumn {
-          rows.forEachIndexed { i, (label, value) -> GroupItem(index = i, count = rows.size) { InfoRow(label, value) } }
+      val pacingRows = listOfNotNull(
+        medication.minIntervalMinutes?.let {
+          texts.get(R.string.med_min_interval) to DoseEngine.formatDurationMinutes(it)
+        },
+        medication.maxDailyDoses?.let {
+          texts.get(R.string.med_daily_dose_limit) to doseCount(screenResources, it)
+        },
+        medication.maxDailyAmount?.let {
+          texts.get(R.string.med_daily_amount_limit) to "${formatNum(it)} ${medication.defaultDoseUnit.symbol}"
+        },
+      )
+      if (pacingRows.isNotEmpty()) {
+        item(key = "limits") {
+          SectionHeader(stringResource(R.string.med_pacing_limits))
+          GroupedColumn {
+            pacingRows.forEachIndexed { i, (label, value) ->
+              GroupItem(index = i, count = pacingRows.size) { InfoRow(label, value) }
+            }
+          }
         }
       }
 
@@ -551,7 +559,7 @@ fun MedicationDetailScreen(
             )
           }
           add(Triple(stringResource(R.string.med_source), medication.source.label(), null))
-          val dateLabel = if (medication.isSupplement || medication.source == ItemSource.OTC) R.string.med_started else R.string.med_prescribed
+          val dateLabel = if (medication.isSupplement || medication.source == ItemSource.OTC) R.string.med_started else R.string.editor_prescribed_date
           UiFormat.dateIso(medication.startedDateIso)?.let { add(Triple(stringResource(dateLabel), it, null)) }
           medication.ndc11OrNull?.takeIf { it.isNotBlank() }?.let { add(Triple(stringResource(R.string.med_ndc), it, null)) }
           medication.manufacturer?.takeIf { it.isNotBlank() }?.let { add(Triple(stringResource(R.string.med_manufacturer), it, null)) }
@@ -559,7 +567,15 @@ fun MedicationDetailScreen(
         }
         GroupedColumn {
           rows.forEachIndexed { i, (label, value, click) ->
-            GroupItem(index = i, count = rows.size, onClick = click) { InfoRow(label, value) }
+            GroupItem(index = i, count = rows.size, onClick = click) {
+              InfoRow(
+                label = label,
+                value = value,
+                trailingContent = if (click != null) {
+                  { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+                } else null,
+              )
+            }
           }
         }
       }
@@ -591,7 +607,12 @@ fun MedicationDetailScreen(
                 },
                 colors = groupListItemColors(),
               ) {
-                  Text("${log.status.label()} · ${formatNum(log.amountTaken)} ${log.amountUnit.symbol}")
+                  val headline = if (log.status == DoseStatus.SKIPPED) {
+                    log.status.label()
+                  } else {
+                    "${log.status.label()} · ${formatNum(log.amountTaken)} ${log.amountUnit.symbol}"
+                  }
+                  Text(headline)
                 }
             }
           }
@@ -642,7 +663,7 @@ fun MedicationDetailScreen(
           listOfNotNull(
             shownPacing.nextAllowed()?.let { stringResource(R.string.pacing_next_dose, it) },
             if (shownPacing.isDailyLimitReached) stringResource(R.string.pacing_daily_limit_reached) else null,
-            stringResource(R.string.pacing_from_settings),
+            stringResource(if (medication.isSupplement) R.string.pacing_from_supplement_settings else R.string.pacing_from_settings),
           ).joinToString(" ")
         )
       },
