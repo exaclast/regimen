@@ -20,17 +20,10 @@ When a decision is made, add it here with the date. When one is reversed, say so
 
 ### Data and compatibility
 
+- **`v1.0.0-rc1` (`RegimenDatabase` v6 and `RegimenBackupBundle` v1) is the `v1.0.0` baseline (2026-11-30).** Pre-1.0 backwards-compatibility migrations (`RegimenDatabase.onUpgrade` v1→v5 payload/table rewrites) and pre-rename shims (`trackConditions`, `SyringeType.infer`) were removed; `DB_VERSION` remains `6` so `v1.0.0-rc1` installs upgrade seamlessly without `onDowngrade`. All future schema or backup changes require real migrations (database v7+, backup v2+ or additive defaults).
 - **Plaintext database excluded from Android Auto Backup (D-3, T-052).** Protected by device backup encryption rather than
   the user's passphrase; Regimen provides its own encrypted backup and restore. Excluded in `backup_rules.xml` and
   `data_extraction_rules.xml`.
-- **No backup-format compatibility yet.** There are no users. The backup format is v1. Backups from before the Indications
-  rename lose their indications.
-- **The database does migrate,** so dev installs keep their data (user decision, 2026-11-09). `RegimenDatabase` is at v6:
-  v2 renamed `prescribers`, v3 renamed `conditions` and moved medication link keys, v4 turned the rotation switch into a
-  site mode, v5 turned the free-text syringe description into a syringe type, v6 added `deleted_at` soft-deletion on
-  `time_buckets` (T-061). Rows from before indication kinds become Chronic.
-- **After the first stable release,** both the database and the backup format need real migrations. Anything that reshapes
-  data should land before then (milestone M3 — shipped in v0.9).
 
 ### Sync
 

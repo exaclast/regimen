@@ -505,7 +505,6 @@ class RegimenRepository private constructor(context: Context) {
     created.forEach { log ->
       if (log.scheduleId != null && log.bucketId != null) {
         val itemKey = "${log.scheduleId}_${log.bucketId}_${log.scheduledDateIso}"
-        DoseNotificationManager.cancelNotificationForItem(appContext, itemKey)
         // A new snooze is armed by the refresh in reloadSnapshot.
         if (log.status != DoseStatus.SNOOZED) {
           DoseNotificationManager.cancelSnoozeAlarm(appContext, itemKey, log.bucketId)
@@ -691,7 +690,6 @@ class RegimenRepository private constructor(context: Context) {
     logs.forEach { log ->
       if (log.status == DoseStatus.SNOOZED && log.scheduleId != null && log.bucketId != null) {
         val itemKey = "${log.scheduleId}_${log.bucketId}_${log.scheduledDateIso}"
-        DoseNotificationManager.cancelNotificationForItem(appContext, itemKey)
         DoseNotificationManager.cancelSnoozeAlarm(appContext, itemKey, log.bucketId)
       }
     }

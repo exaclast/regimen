@@ -13,16 +13,9 @@ import com.exaclast.regimen.model.Provider
 import com.exaclast.regimen.model.RegimenItem
 import com.exaclast.regimen.model.RegimenItemSerializer
 import com.exaclast.regimen.model.Supplement
-import com.exaclast.regimen.model.SyringeType
 import com.exaclast.regimen.model.TimeOfDayBucket
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 
 class RegimenDatabase(context: Context) :
   SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
@@ -107,31 +100,7 @@ class RegimenDatabase(context: Context) :
   }
 
   override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-    // Pre-release: only keeps development installs working across the prescriber → provider rename.
-    if (oldVersion < 2) db.execSQL("ALTER TABLE prescribers RENAME TO providers")
-    if (oldVersion < 3) {
-      db.execSQL("ALTER TABLE conditions RENAME TO indications")
-      migrateMedicationPayloads(db, ::migrateMedicationPayload)
-    }
-    if (oldVersion < 4) migrateMedicationPayloads(db, ::migrateSitePayload)
-    if (oldVersion < 5) migrateMedicationPayloads(db, ::migrateSyringePayload)
-    if (oldVersion < 6) db.execSQL("ALTER TABLE time_buckets ADD COLUMN deleted_at INTEGER")
-  }
-
-  /** Rewrites only the payload: `updated_at` stays, since a migration isn't an edit to sync. */
-  private fun migrateMedicationPayloads(db: SQLiteDatabase, migrate: (String) -> String) {
-    val rows = buildList {
-      db.rawQuery("SELECT id, payload_json FROM medications", null).use { cursor ->
-        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
-      }
-    }
-    rows.forEach { (id, payload) ->
-      val migrated = migrate(payload)
-      if (migrated != payload) {
-        val values = ContentValues().apply { put("payload_json", migrated) }
-        db.update("medications", values, "id = ?", arrayOf(id))
-      }
-    }
+    // v6 is the v1.0.0 baseline; future schema changes start at v7.
   }
 
   /** Runs [block] in one transaction: much faster for bulk writes, and all-or-nothing. */
@@ -391,66 +360,6 @@ class RegimenDatabase(context: Context) :
     private const val TAG = "RegimenDatabase"
     private const val DB_NAME = "regimen_store.db"
     private const val DB_VERSION = 6
-
-    /**
-     * v5: the free-text syringe description becomes a [SyringeType]. A recognised type drops the text, which
-     * only repeated the type and volume; an unrecognised one keeps it as an "Other" description.
-     */
-    internal fun migrateSyringePayload(payload: String): String {
-      val root = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return payload
-      val details = root["injectableDetails"] as? JsonObject ?: return payload
-      if ("syringeType" in details) return payload
-      val description = (details["syringeDescription"] as? JsonPrimitive)?.contentOrNull ?: return payload
-      val type = SyringeType.infer(description) ?: return payload
-      val migrated = details.toMutableMap().apply {
-        put("syringeType", JsonPrimitive(type.name))
-        if (type != SyringeType.OTHER) remove("syringeDescription")
-      }
-      return JsonObject(root.toMutableMap().apply { put("injectableDetails", JsonObject(migrated)) }).toString()
-    }
-
-    private const val LEGACY_ROTATION_FLAG = "siteRotationEnabled"
-    private const val LEGACY_ROTATION_SITES = "rotationSites"
-
-    /**
-     * v4: the rotation switch became a site mode, and `rotationSites` became `sites`. Rotation on becomes
-     * ROTATE; off becomes OFF, keeping any sites. Returns [payload] untouched if it has neither old key.
-     */
-    internal fun migrateSitePayload(payload: String): String {
-      val root = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return payload
-      if (LEGACY_ROTATION_FLAG !in root && LEGACY_ROTATION_SITES !in root) return payload
-      val rotating = (root[LEGACY_ROTATION_FLAG] as? JsonPrimitive)?.booleanOrNull == true
-      val migrated = root.toMutableMap().apply {
-        remove(LEGACY_ROTATION_FLAG)
-        remove(LEGACY_ROTATION_SITES)?.let { put("sites", it) }
-        put("siteMode", JsonPrimitive(if (rotating) "ROTATE" else "OFF"))
-      }
-      return JsonObject(migrated).toString()
-    }
-
-    private const val LEGACY_SINGLE_LINK = "indicationConditionId"
-    private const val LEGACY_LINK_LIST = "indicationConditionIds"
-
-    /**
-     * Moves a stored medication's link(s) from either older key to `indicationIds`. Returns [payload]
-     * untouched if it has neither key or isn't readable.
-     */
-    internal fun migrateMedicationPayload(payload: String): String {
-      val root = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: return payload
-      if (LEGACY_SINGLE_LINK !in root && LEGACY_LINK_LIST !in root) return payload
-      val ids = buildList {
-        (root[LEGACY_LINK_LIST] as? JsonArray)?.forEach { element ->
-          (element as? JsonPrimitive)?.contentOrNull?.let(::add)
-        }
-        (root[LEGACY_SINGLE_LINK] as? JsonPrimitive)?.contentOrNull?.let(::add)
-      }.distinct()
-      val migrated = root.toMutableMap().apply {
-        remove(LEGACY_SINGLE_LINK)
-        remove(LEGACY_LINK_LIST)
-        put("indicationIds", JsonArray(ids.map { JsonPrimitive(it) }))
-      }
-      return JsonObject(migrated).toString()
-    }
   }
 }
 

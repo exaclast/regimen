@@ -21,21 +21,6 @@ enum class SyringeType(
   LUER_LOCK(R.string.enum_syringe_luer_lock, listOf(1.0, 3.0, 5.0, 10.0), needleAttached = false),
   LUER_SLIP(R.string.enum_syringe_luer_slip, listOf(1.0, 3.0, 5.0, 10.0), needleAttached = false),
   OTHER(R.string.enum_syringe_other, emptyList(), needleAttached = false);
-
-  companion object {
-    /** Best guess from free text such as "0.5 mL U-100 Insulin Syringe"; [OTHER] when nothing matches. */
-    fun infer(description: String?): SyringeType? {
-      val text = description?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
-      return when {
-        "u-500" in text || "u500" in text -> INSULIN_U500
-        "insulin" in text || "u-100" in text || "u100" in text -> INSULIN_U100
-        "tuberculin" in text || Regex("""\btb\b""").containsMatchIn(text) -> TUBERCULIN
-        "slip" in text -> LUER_SLIP
-        "luer" in text || "lok" in text || "lock" in text -> LUER_LOCK
-        else -> OTHER
-      }
-    }
-  }
 }
 
 /**

@@ -13,6 +13,12 @@ resolve.
 
 Newest first.
 
+- **T-009 & `v1.0.0` schema baseline cleanup** (`v1.0.0-rc1` baseline):
+  - **`RegimenDatabase`, `Models`, `Equipment`, `MedicationEditorScreen`**: Established `v1.0.0-rc1` (`DB_VERSION = 6`, `RegimenBackupBundle` v1) as the `v1.0.0` baseline by removing pre-1.0 `onUpgrade` migrations (v1→v5 table/payload rewrites), the `@JsonNames("trackConditions")` alias, `SyringeType.infer` fallbacks, and the three pre-1.0 migration unit test files.
+  - **T-009 (`DoseNotificationManager`, `DoseActionReceiver`, `RegimenRepository`)**: Removed legacy `dose:` notification tags/cancellers, `ACTION_TRIGGER_WINDOW_END_ALARM` snooze cleanup, `legacyItemKey(...)`, and unused `EXTRA_*` constants.
+  - **Docs (`DECISIONS.md`, `AGENTS.md`, `BACKLOG.md`, `play-store-compliance.md`)**: Recorded `v1.0.0-rc1` schema baseline and updated Auto Backup exclusions list to include `regimen_prefs.xml` and `regimen_device.xml`.
+  - Proof: verified via `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` (plus `connectedDebugAndroidTest` when emulator connected).
+
 - **T-123, D-2/D-4 decisions, `dev` build rename, and pre-1.0 dependency updates** (v1.0 / M5):
   - **T-123 (`app/src/androidTest/`)**: Added instrumented Compose UI & Keystore tests (`TestHarness`, `TodayTakeFlowUiTest`, `NavigationAndStateRestorationUiTest`, `BackupAndCryptoInstrumentedTest`) covering scheduled Take/Skip + Undo, adding Medications & Supplements, Activity recreation state restoration (`T-038`), delete-from-detail back-stack behavior (`T-045`), stale `cache/label_scans` launch cleanup (`T-050`), encrypted `.regimen` Replace + Undo with real Android Keystore & deferred recovery-code key adoption (`T-054`), and `BundleCrypto` 600k PBKDF2 timing.
   - **D-4 (`DoseAlarmActivity`, `DoseNotificationManager`)**: Removed direct `Open app` deflection when all pending doses are pacing-blocked; added `"Take anyway…"` / `"Take all anyway…"` with confirmation `AlertDialog` directly on the alarm screen and `"Take anyway…"` notification action opening the confirmation screen, while preserving `"Take N ready"` + `"Open"` on mixed windows.

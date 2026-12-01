@@ -51,7 +51,7 @@ Reference for Play Console declarations, restricted permissions, and Data Safety
     3. **User-initiated exports & sharing (Exempt):**
        - `CareSummaryScreen` uses Android Sharesheet (`Intent.ACTION_SEND`, `text/plain`) only when the user taps Share.
        - Encrypted backups (`.regimen`, AES-256-GCM + PBKDF2-SHA256) and optional plain JSON exports write strictly to a user-selected Storage Access Framework URI (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE`).
-       - Android Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`) explicitly excludes `regimen_store.db*`, `regimen_backup_keys.xml`, and `regimen_auto_backup.xml`.
+       - Android Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`) explicitly excludes `regimen_store.db*`, `regimen_prefs.xml`, `regimen_device.xml`, `regimen_backup_keys.xml`, and `regimen_auto_backup.xml`.
 
 ### Suggested Play Console Data Safety Matrix
 | Question | Answer | Notes |

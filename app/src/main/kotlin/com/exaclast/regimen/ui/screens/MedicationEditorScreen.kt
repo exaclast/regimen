@@ -637,9 +637,7 @@ fun MedicationEditorScreen(
   var syringeType by rememberSaveable {
     // A size saved without a type shows as Other, so saving doesn't drop it.
     mutableStateOf(
-      initInj?.syringeType
-        ?: SyringeType.infer(initInj?.syringeDescription)
-        ?: SyringeType.OTHER.takeIf { initInj?.syringeVolumeMl != null },
+      initInj?.syringeType ?: SyringeType.OTHER.takeIf { initInj?.syringeVolumeMl != null },
     )
   }
   var syringeDesc by rememberSaveable { mutableStateOf(initInj?.syringeDescription.orEmpty()) }
@@ -1052,9 +1050,7 @@ fun MedicationEditorScreen(
   }
   val initialDoseUnit = initialMedication?.defaultDoseUnit ?: DoseUnit.TABLET
   val initialSyringeType = remember(initialMedication?.id) {
-    initInj?.syringeType
-      ?: SyringeType.infer(initInj?.syringeDescription)
-      ?: SyringeType.OTHER.takeIf { initInj?.syringeVolumeMl != null }
+    initInj?.syringeType ?: SyringeType.OTHER.takeIf { initInj?.syringeVolumeMl != null }
   }
   val initialMinIntervalHoursText = remember(initialMedication?.id) {
     initialMedication?.minIntervalMinutes?.let { formatNum(it / 60.0) }.orEmpty()

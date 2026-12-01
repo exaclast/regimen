@@ -187,9 +187,7 @@ class DoseActionReceiver : BroadcastReceiver() {
     val s = repo.snapshot.value
     val bucketId = intent.getStringExtra(EXTRA_BUCKET_ID) ?: return
     val dateIso = intent.getStringExtra(EXTRA_DATE_ISO) ?: LocalDate.now().toString()
-    val itemKeys = intent.getStringArrayExtra(EXTRA_ITEM_KEYS)?.toList()
-      ?: legacyItemKey(intent, bucketId, dateIso)?.let(::listOf)
-      ?: return
+    val itemKeys = intent.getStringArrayExtra(EXTRA_ITEM_KEYS)?.toList() ?: return
     val listed = DoseNotificationManager.itemsFor(s, bucketId, dateIso)
       .filter { it.key in itemKeys && !it.isCompleted }
     val blocked = if (action == ACTION_TAKE) listed.filter { !it.pacing.canTakeNow } else emptyList()
@@ -240,13 +238,6 @@ class DoseActionReceiver : BroadcastReceiver() {
     if (text.isNotEmpty() && !quiet) showToast(context, text)
     // Nothing was logged for these, so update the notification to show the limit.
     if (blocked.isNotEmpty()) DoseNotificationManager.refresh(context, repo.snapshot.value)
-
-    // Per-dose notifications posted by older app versions.
-    itemKeys.forEach { DoseNotificationManager.cancelNotificationForItem(context, it) }
-    val legacyNotificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
-    if (legacyNotificationId != 0) {
-      NotificationManagerCompat.from(context).cancel(legacyNotificationId)
-    }
   }
 
   private fun showToast(context: Context, text: String) {
@@ -258,13 +249,6 @@ class DoseActionReceiver : BroadcastReceiver() {
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
       }
     }
-  }
-
-  /** Item key from a per-dose notification posted by an older app version. */
-  private fun legacyItemKey(intent: Intent, bucketId: String, dateIso: String): String? {
-    intent.getStringExtra(EXTRA_ITEM_KEY)?.let { return it }
-    val scheduleId = intent.getStringExtra(EXTRA_SCHEDULE_ID) ?: return null
-    return "${scheduleId}_${bucketId}_$dateIso"
   }
 
   companion object {
@@ -284,15 +268,8 @@ class DoseActionReceiver : BroadcastReceiver() {
     const val ACTION_TRIGGER_WINDOW_END_ALARM = "com.exaclast.regimen.action.TRIGGER_WINDOW_END_ALARM"
     const val ACTION_TRIGGER_SNOOZE_EXPIRED = "com.exaclast.regimen.action.TRIGGER_SNOOZE_EXPIRED"
 
-    const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
-    const val EXTRA_MEDICATION_ID = "extra_medication_id"
-    const val EXTRA_SCHEDULE_ID = "extra_schedule_id"
     const val EXTRA_BUCKET_ID = "extra_bucket_id"
     const val EXTRA_DATE_ISO = "extra_date_iso"
-    const val EXTRA_AMOUNT = "extra_amount"
-    const val EXTRA_UNIT = "extra_unit"
-    const val EXTRA_SITE_USED = "extra_site_used"
-    const val EXTRA_EXISTING_LOG_ID = "extra_existing_log_id"
     const val EXTRA_ITEM_KEY = "extra_item_key"
     const val EXTRA_ITEM_KEYS = "extra_item_keys"
   }

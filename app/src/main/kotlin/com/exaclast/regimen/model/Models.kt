@@ -10,11 +10,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.DeserializationStrategy
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.jsonObject
 
 /**
@@ -160,7 +158,7 @@ data class InjectableDetails(
   fun formattedSyringe(texts: Texts): String? {
     val volume = syringeVolumeMl?.let { texts.get(R.string.syringe_volume_ml, formatNum(it)) }
     val kind = when (syringeType) {
-      null -> syringeDescription
+      null -> null
       SyringeType.OTHER -> syringeDescription ?: texts.label(syringeType)
       else -> texts.label(syringeType)
     }
@@ -294,7 +292,7 @@ sealed interface RegimenItem {
   }
 }
 
-/** Legacy rows in SQLite lack a type discriminator and always have `formulaName`, so decode those as [Medication]. */
+/** SQLite rows store [Medication] and [Supplement] without an explicit type discriminator. */
 object RegimenItemSerializer : JsonContentPolymorphicSerializer<RegimenItem>(RegimenItem::class) {
   override fun selectDeserializer(element: JsonElement): DeserializationStrategy<RegimenItem> {
     val obj = element.jsonObject
@@ -878,8 +876,6 @@ data class AppSettings(
   /** Track providers (tab, fields). null = not chosen yet: on only if any provider exists. */
   val trackProviders: Boolean? = null,
   /** Track indications (tab, fields). null = not chosen yet: on only if any indication exists. */
-  @OptIn(ExperimentalSerializationApi::class)
-  @JsonNames("trackConditions") // Stored settings saved before the rename to indications.
   val trackIndications: Boolean? = null,
   val medicationGrouping: MedicationGrouping = MedicationGrouping.SCHEDULE,
   /** When a [SharedSettings] field last changed on this device; 0 = never. */

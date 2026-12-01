@@ -66,9 +66,6 @@ object DoseNotificationManager {
   /** One notification per window occurrence, tagged `window:<bucketId>:<dateIso>`. */
   private const val WINDOW_TAG_PREFIX = "window:"
 
-  /** Per-dose tags used by an earlier version; cleaned up on reconcile. */
-  private const val LEGACY_DOSE_TAG_PREFIX = "dose:"
-
   /** Notification extra: the item keys a window notification lists (and its actions act on). */
   private const val EXTRA_NOTIFICATION_ITEM_KEYS = "regimen.item_keys"
 
@@ -439,15 +436,6 @@ object DoseNotificationManager {
 
     val compat = NotificationManagerCompat.from(context)
     active.forEach { (tag, sbn) -> if (tag !in keepTags) compat.cancel(tag, sbn.id) }
-    // Untagged or per-dose notifications from older app versions.
-    val ourChannels = setOf(CHANNEL_WINDOW_PERSISTENT, CHANNEL_WINDOW_ALARM)
-    allActiveNotifications(context).forEach { sbn ->
-      val tag = sbn.tag
-      when {
-        tag == null && sbn.notification.channelId in ourChannels -> compat.cancel(sbn.id)
-        tag != null && tag.startsWith(LEGACY_DOSE_TAG_PREFIX) -> compat.cancel(tag, sbn.id)
-      }
-    }
   }
 
   // endregion
@@ -471,13 +459,6 @@ object DoseNotificationManager {
   fun isItemShown(context: Context, bucketId: String, dateIso: String, itemKey: String): Boolean {
     val sbn = activeDoseNotifications(context)[windowTag(bucketId, dateIso)] ?: return false
     return sbn.notification.extras.getStringArray(EXTRA_NOTIFICATION_ITEM_KEYS)?.contains(itemKey) == true
-  }
-
-  /** Removes a dose's notification posted by an older app version (one notification per dose). */
-  fun cancelNotificationForItem(context: Context, itemKey: String) {
-    val compat = NotificationManagerCompat.from(context)
-    compat.cancel(LEGACY_DOSE_TAG_PREFIX + itemKey, itemKey.hashCode())
-    compat.cancel(itemKey.hashCode())
   }
 
   fun cancelAllNotifications(context: Context) {
@@ -884,26 +865,20 @@ object DoseNotificationManager {
 
   fun cancelSnoozeAlarm(context: Context, itemKey: String, bucketId: String?) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    // PendingIntent identity is (action, requestCode, component); extras are irrelevant. Cancel the
-    // current snooze action and the legacy END_ALARM-based snooze scheduled by older app versions.
-    listOf(
-      DoseActionReceiver.ACTION_TRIGGER_SNOOZE_EXPIRED,
-      DoseActionReceiver.ACTION_TRIGGER_WINDOW_END_ALARM,
-    ).forEach { snoozeAction ->
-      val intent = Intent(context, DoseActionReceiver::class.java).apply {
-        action = snoozeAction
-        putExtra(DoseActionReceiver.EXTRA_ITEM_KEY, itemKey)
-        putExtra(DoseActionReceiver.EXTRA_BUCKET_ID, bucketId)
-      }
-      val pendingIntent = PendingIntent.getBroadcast(
-        context,
-        itemKey.hashCode(),
-        intent,
-        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-      ) ?: return@forEach
-      runCatching { alarmManager.cancel(pendingIntent) }
-      pendingIntent.cancel()
+    // PendingIntent identity is (action, requestCode, component); extras are irrelevant.
+    val intent = Intent(context, DoseActionReceiver::class.java).apply {
+      action = DoseActionReceiver.ACTION_TRIGGER_SNOOZE_EXPIRED
+      putExtra(DoseActionReceiver.EXTRA_ITEM_KEY, itemKey)
+      putExtra(DoseActionReceiver.EXTRA_BUCKET_ID, bucketId)
     }
+    val pendingIntent = PendingIntent.getBroadcast(
+      context,
+      itemKey.hashCode(),
+      intent,
+      PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    ) ?: return
+    runCatching { alarmManager.cancel(pendingIntent) }
+    pendingIntent.cancel()
   }
 
   /**
@@ -920,8 +895,6 @@ object DoseNotificationManager {
     triggerAtMillis: Long,
   ) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    // Replace any snooze scheduled by an older app version under the legacy action.
-    cancelSnoozeAlarm(context, itemKey, bucketId)
     val intent = Intent(context, DoseActionReceiver::class.java).apply {
       action = DoseActionReceiver.ACTION_TRIGGER_SNOOZE_EXPIRED
       putExtra(DoseActionReceiver.EXTRA_ITEM_KEY, itemKey)

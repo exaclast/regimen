@@ -1,6 +1,6 @@
 # Regimen Backlog
 
-The one list of everything still to do. Last reconciled 2026-11-30 against UX audit Phase 2 (`T-137`–`T-142`), instrumented test suite (`T-123`), `D-2`/`D-4` decisions, dev build rename (`com.exaclast.regimen.dev`), and pre-1.0 dependency updates.
+The one list of everything still to do. Last reconciled 2026-11-30 against `v1.0.0-rc1` baseline cleanup & `T-009`.
 
 | Other documents | What's in them |
 |-----------------|----------------|
@@ -77,7 +77,6 @@ v1.0 (M5) release gates, UX audit Phase 1 & 2 (`T-131`–`T-142`), and initial i
 
 | ID | Task | Pri | Size | Goal | Was |
 |----|------|-----|------|------|-----|
-| T-009 | Remove legacy notification code: `dose:` tag, `END_ALARM` snooze, `legacyItemKey`, unused `EXTRA_*` | P3 | S | — | O9, roadmap |
 | T-010 | Hint that swiping a reminder snoozes it | P3 | S | — | roadmap |
 
 ### Dosing and schedules
@@ -210,7 +209,6 @@ Shipped, but never confirmed on a device. Clear these opportunistically; if one 
 | Dark theme on tablet and foldable | Repeat the screen pass | No contrast problems | form factors |
 | Passphrase timing | Time the PBKDF2 step (600k iterations) on physical Pixel hardware | Well under 1 second (`1233 ms` measured on ARM64 emulator; verify on Pixel) | known gap |
 | Plan a change with a strength | Plan a change, type a strength | The NDC field's hint says it will be blank from that date | T-113 |
-| Insulin syringe migration | Install over a build from before `d617fdf` with a syringe description | Type is filled in, text gone | T-113 |
 | Schedule versioning & same-day window guard | Edit a schedule with logs using "Change from date"; also add a window earlier today in Fix mode | Old schedule ends before effective date and collapses under "Past schedules"; newly added earlier window today isn't back-filled as missed | T-014, T-015 |
 | Recovery code close & deferred adoption | Open recovery code and tap ✕/Back before confirming; also unlock a backup with a recovery code and cancel restore | Prompt asks before discarding unsaved code; canceling restore keeps the device's existing passphrase | T-054 |
 | Automatic encrypted backups | Set backup passphrase, enable Automatic encrypted backups in Settings → Backup, pick a SAF folder, tap "Back up now", then change data and verify scheduled run / retention | `.regimen` encrypted file is written to the folder with today's stamp and old backups are pruned per retention | T-093 |
