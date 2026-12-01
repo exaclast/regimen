@@ -13,54 +13,90 @@
 
 ## Screenshots
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/today-light.webp" />
-    <img alt="Today schedule screen" src="docs/screenshots/today-light.webp" width="210" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/med-detail-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/med-detail-light.webp" />
-    <img alt="Medication detail screen with volume conversion and rotating sites" src="docs/screenshots/med-detail-light.webp" width="210" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/care-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/care-light.webp" />
-    <img alt="Care screen showing indications and providers" src="docs/screenshots/care-light.webp" width="210" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/summary-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/summary-light.webp" />
-    <img alt="One-page Health summary screen" src="docs/screenshots/summary-light.webp" width="210" />
-  </picture>
-</p>
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/today-light.webp" />
+        <img alt="Today schedule screen" src="docs/screenshots/today-light.webp" width="190" />
+      </picture>
+      <br /><strong>Today</strong><br />
+      <sub>Daily dose windows &amp; site cues</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/medications-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/medications-light.webp" />
+        <img alt="Medications list screen" src="docs/screenshots/medications-light.webp" width="190" />
+      </picture>
+      <br /><strong>Medications</strong><br />
+      <sub>Grouped by schedule, indication, or form</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/med-detail-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/med-detail-light.webp" />
+        <img alt="Medication detail screen with volume conversion and rotating sites" src="docs/screenshots/med-detail-light.webp" width="190" />
+      </picture>
+      <br /><strong>Medication Detail</strong><br />
+      <sub>Dose volume math, rotating sites &amp; changes</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarm-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/alarm-light.webp" />
+        <img alt="End-of-window dose alarm screen" src="docs/screenshots/alarm-light.webp" width="190" />
+      </picture>
+      <br /><strong>Dose Alarm</strong><br />
+      <sub>End-of-window alarm with flexible snooze</sub>
+    </td>
+  </tr>
+</table>
 
 <details>
-<summary>More screenshots (Medications, Supplements, Editor, Alarm screen)</summary>
+<summary>More screenshots — Health Summary, Care, Supplements, Medication Editor</summary>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/medications-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/medications-light.webp" />
-    <img alt="Medications list screen" src="docs/screenshots/medications-light.webp" width="210" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/supplements-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/supplements-light.webp" />
-    <img alt="Supplements list screen" src="docs/screenshots/supplements-light.webp" width="210" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/med-editor-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/med-editor-light.webp" />
-    <img alt="Medication editor screen" src="docs/screenshots/med-editor-light.webp" width="210" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarm-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/alarm-light.webp" />
-    <img alt="End-of-window dose alarm screen" src="docs/screenshots/alarm-light.webp" width="210" />
-  </picture>
-</p>
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/summary-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/summary-light.webp" />
+        <img alt="One-page Health summary screen" src="docs/screenshots/summary-light.webp" width="190" />
+      </picture>
+      <br /><strong>Health Summary</strong><br />
+      <sub>One-page provider &amp; allergy alert sheet</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/care-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/care-light.webp" />
+        <img alt="Care screen showing indications and providers" src="docs/screenshots/care-light.webp" width="190" />
+      </picture>
+      <br /><strong>Care</strong><br />
+      <sub>Indications, allergies &amp; providers</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/supplements-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/supplements-light.webp" />
+        <img alt="Supplements list screen" src="docs/screenshots/supplements-light.webp" width="190" />
+      </picture>
+      <br /><strong>Supplements</strong><br />
+      <sub>Dedicated tab with key ingredients</sub>
+    </td>
+    <td align="center" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/med-editor-dark.webp" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/med-editor-light.webp" />
+        <img alt="Medication editor screen" src="docs/screenshots/med-editor-light.webp" width="190" />
+      </picture>
+      <br /><strong>Medication Editor</strong><br />
+      <sub>Live concentration preview &amp; linked care</sub>
+    </td>
+  </tr>
+</table>
 
 </details>
 
