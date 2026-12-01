@@ -160,6 +160,35 @@ class RegimenViewModel(application: Application) : AndroidViewModel(application)
     initialValue = buildUiState(repository.snapshot.value, null, System.currentTimeMillis()),
   )
 
+  private val backup = BackupManager.getInstance(application)
+  private val autoBackup = AutoBackupManager.getInstance(application)
+
+  val autoBackupStatus: StateFlow<AutoBackupStatus> = autoBackup.status
+
+  private val _autoBackupBusy = MutableStateFlow(false)
+  val autoBackupBusy: StateFlow<Boolean> = _autoBackupBusy
+
+  private val _pendingAutoBackupSetup = MutableStateFlow(false)
+  val pendingAutoBackupSetup: StateFlow<Boolean> = _pendingAutoBackupSetup
+
+  private val _backupEncryptionConfigured = MutableStateFlow(false)
+  val backupEncryptionConfigured: StateFlow<Boolean> = _backupEncryptionConfigured
+
+  private val _backupKeyLost = MutableStateFlow(false)
+  val backupKeyLost: StateFlow<Boolean> = _backupKeyLost
+
+  /** Set when Export was tapped before a passphrase existed: export once setup finishes. */
+  private val _pendingExport = MutableStateFlow(false)
+  val pendingExport: StateFlow<Boolean> = _pendingExport
+
+  private val _restoreState = MutableStateFlow<RestoreUiState>(RestoreUiState.Idle)
+  val restoreState: StateFlow<RestoreUiState> = _restoreState
+
+  /** Transient recovery code held in ViewModel memory across rotation/fold, never written to Bundle. */
+  private val _transientRecoveryCode = MutableStateFlow<String?>(null)
+  val transientRecoveryCode: StateFlow<String?> = _transientRecoveryCode
+
+  // Keep init after all property initializers so Dispatchers.IO work cannot race uninitialized fields.
   init {
     viewModelScope.launch(Dispatchers.IO) {
       DoseNotificationManager.ensureChannels(getApplication())
@@ -518,34 +547,6 @@ class RegimenViewModel(application: Application) : AndroidViewModel(application)
   // endregion
 
   // region Backup
-
-  private val backup = BackupManager.getInstance(application)
-  private val autoBackup = AutoBackupManager.getInstance(application)
-
-  val autoBackupStatus: StateFlow<AutoBackupStatus> = autoBackup.status
-
-  private val _autoBackupBusy = MutableStateFlow(false)
-  val autoBackupBusy: StateFlow<Boolean> = _autoBackupBusy
-
-  private val _pendingAutoBackupSetup = MutableStateFlow(false)
-  val pendingAutoBackupSetup: StateFlow<Boolean> = _pendingAutoBackupSetup
-
-  private val _backupEncryptionConfigured = MutableStateFlow(false)
-  val backupEncryptionConfigured: StateFlow<Boolean> = _backupEncryptionConfigured
-
-  private val _backupKeyLost = MutableStateFlow(false)
-  val backupKeyLost: StateFlow<Boolean> = _backupKeyLost
-
-  /** Set when Export was tapped before a passphrase existed: export once setup finishes. */
-  private val _pendingExport = MutableStateFlow(false)
-  val pendingExport: StateFlow<Boolean> = _pendingExport
-
-  private val _restoreState = MutableStateFlow<RestoreUiState>(RestoreUiState.Idle)
-  val restoreState: StateFlow<RestoreUiState> = _restoreState
-
-  /** Transient recovery code held in ViewModel memory across rotation/fold, never written to Bundle. */
-  private val _transientRecoveryCode = MutableStateFlow<String?>(null)
-  val transientRecoveryCode: StateFlow<String?> = _transientRecoveryCode
 
   fun setTransientRecoveryCode(code: String?) {
     _transientRecoveryCode.value = code

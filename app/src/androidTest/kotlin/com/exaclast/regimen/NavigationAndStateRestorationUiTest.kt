@@ -52,6 +52,7 @@ class NavigationAndStateRestorationUiTest {
 
       composeRule.onNodeWithText(str(R.string.editor_formula_name)).performTextInput("Gabapentin")
       composeRule.onNodeWithText(str(R.string.editor_strength)).performTextInput("300 mg")
+      composeRule.waitForIdle()
 
       scenario.recreate()
       composeRule.waitUntil(5_000) {

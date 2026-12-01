@@ -1,5 +1,8 @@
 package com.exaclast.regimen.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -10,8 +13,11 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 val lightScheme = lightColorScheme(
   primary = primaryLight,
@@ -253,6 +259,12 @@ val unspecified_scheme = ColorFamily(
   Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified
 )
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+  is Activity -> this
+  is ContextWrapper -> baseContext.findActivity()
+  else -> null
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RegimenTheme(
@@ -267,6 +279,16 @@ fun RegimenTheme(
     }
     darkTheme -> darkScheme
     else -> lightScheme
+  }
+
+  val view = LocalView.current
+  if (!view.isInEditMode) {
+    SideEffect {
+      val window = view.context.findActivity()?.window ?: return@SideEffect
+      val controller = WindowCompat.getInsetsController(window, view)
+      controller.isAppearanceLightStatusBars = !darkTheme
+      controller.isAppearanceLightNavigationBars = !darkTheme
+    }
   }
 
   MaterialExpressiveTheme(

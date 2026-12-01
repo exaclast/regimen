@@ -11,6 +11,61 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/today-light.webp" />
+    <img alt="Today schedule screen" src="docs/screenshots/today-light.webp" width="210" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/med-detail-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/med-detail-light.webp" />
+    <img alt="Medication detail screen with volume conversion and rotating sites" src="docs/screenshots/med-detail-light.webp" width="210" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/care-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/care-light.webp" />
+    <img alt="Care screen showing indications and providers" src="docs/screenshots/care-light.webp" width="210" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/summary-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/summary-light.webp" />
+    <img alt="One-page Health summary screen" src="docs/screenshots/summary-light.webp" width="210" />
+  </picture>
+</p>
+
+<details>
+<summary>More screenshots (Medications, Supplements, Editor, Alarm screen)</summary>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/medications-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/medications-light.webp" />
+    <img alt="Medications list screen" src="docs/screenshots/medications-light.webp" width="210" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/supplements-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/supplements-light.webp" />
+    <img alt="Supplements list screen" src="docs/screenshots/supplements-light.webp" width="210" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/med-editor-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/med-editor-light.webp" />
+    <img alt="Medication editor screen" src="docs/screenshots/med-editor-light.webp" width="210" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/alarm-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/alarm-light.webp" />
+    <img alt="End-of-window dose alarm screen" src="docs/screenshots/alarm-light.webp" width="210" />
+  </picture>
+</p>
+
+</details>
+
+---
+
 ## Key Features
 
 ### 1. Medication & Supplement Tracking
@@ -26,7 +81,7 @@
 - **On-device label scanner (Gemini Nano / AICore)**: available on medications. ML Kit text recognition reads one or more bottle/vial photos (a label that wraps around a small bottle can take a few), then the ML Kit GenAI Prompt API turns that text, or pasted text, into structured fields on-device. Only text reaches the model, because AICore's safety check refuses many label photos. The result includes fields (NDC-9/10/11, names, strength, form, manufacturer, lot, expiry, instructions). Decoy schema fields and token sanitization keep patient, pharmacy and prescriber names from being read as drug names. Scan buttons are disabled on devices without AICore; manual lookup works everywhere.
 - **OpenFDA cross-reference**: a product **NDC-9** or package **NDC-11** (plus 10-digit/barcode formats) takes first priority in the [OpenFDA NDC API](https://open.fda.gov/apis/drug/ndc/). Otherwise name, strength, form and manufacturer are combined. A name that is not an exact match is never applied without asking, and ambiguous matches open a disambiguation dialog.
 - **Organized lists**: separate **Medications** and **Supplements** tabs with search and grouping chips (`Schedule`, `Indication` when items in that tab link to active indications, or `Form`), alphabetical within each section. Finished items collapse out of the way.
-- **Pacing guardrails**: minimum interval between doses, maximum daily dose count, and maximum daily amount (totaled in the default unit). Daily limits count a dose on the calendar day it was taken, with overnight-window exceptions. Warnings appear on Today, in notifications and on the alarm screen. Logging a dose over its limit happens in the app, which explains the limit first.
+- **Pacing guardrails**: minimum interval between doses, maximum daily dose count, and maximum daily amount (totaled in the default unit). Daily limits count a dose on the calendar day it was taken, with overnight-window exceptions. Warnings appear on Today, in notifications and on the alarm screen, and single-tap Take leaves out doses over their limit while keeping `"Take anyway…"` / `"Take all anyway…"` available behind a confirmation dialog in the app, on the alarm screen, and via notification action.
 
 ### 2. Anatomical Sites
 - Every form with sites (injectables, topicals, inhalers/nasal, drops, other) has three modes: **Off**, **Record** (suggests the last site used) or **Rotate** (suggests the next in order). Only injectables default to Rotate.
@@ -92,7 +147,7 @@ app/src/main/kotlin/com/exaclast/regimen/
     └── theme/                           # Material 3 Expressive theme
 ```
 
-Unit tests live in `app/src/test/kotlin/` and cover the dose engine and timeline, dated adjustments, care summary, medication groups, schedule versioning, dose log edits, concentration parsing, database migrations, window deletion, notifications text and timing, automatic backup retention/management, the bundle merger and crypto, label parsing and the FDA lookup.
+Unit tests live in `app/src/test/kotlin/` and cover the dose engine and timeline, dated adjustments, care summary, medication groups, schedule versioning, dose log edits, concentration parsing, window deletion, notifications text and timing, automatic backup retention/management, the bundle merger and crypto, label parsing and the FDA lookup. Instrumented UI and Android Keystore tests live in `app/src/androidTest/kotlin/`, and Light/Dark screenshots can be regenerated with `./scripts/capture-screenshots.sh`.
 
 ---
 
@@ -101,7 +156,7 @@ Unit tests live in `app/src/test/kotlin/` and cover the dose engine and timeline
 ### Prerequisites
 - **JDK 17+**
 - **Android SDK Platform 37** (`compileSdk = 37`, `targetSdk = 37`, `minSdk = 35`)
-- AGP 9.1+ (Material 3 `1.5.0-rc01` requires it)
+- AGP 9.1+ (Material 3 `1.5.0` requires it)
 
 ### Commands
 ```zsh
@@ -116,7 +171,7 @@ Unit tests live in `app/src/test/kotlin/` and cover the dose engine and timeline
 
 # Install and launch
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.exaclast.regimen.debug/com.exaclast.regimen.MainActivity
+adb shell am start -n com.exaclast.regimen.dev/com.exaclast.regimen.MainActivity
 ```
 
 ---
